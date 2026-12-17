@@ -55,15 +55,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/*.apk StradaOS-prueba.apk
+          cp app/build/outputs/apk/debug/*.apk LHs-Track.apk
           SHORT=$(git rev-parse --short HEAD)
           MSG=$(git log -1 --pretty=%s)
-          NOTES=$(printf 'Versión de prueba de StradaOS (se instala junto a la normal como «StradaOS Prueba»).\n\nCompilada del commit %s: %s\n\nNo avisa actualizaciones: vuelve a esta página o usa el enlace fijo:\nhttps://github.com/%s/releases/download/prueba/StradaOS-prueba.apk' "$SHORT" "$MSG" "$GITHUB_REPOSITORY")
+          NOTES=$(printf 'LH´s Track · versión para el Golf.\n\nCompilada del commit %s: %s\n\nNo avisa actualizaciones: vuelve a esta página o usa el enlace fijo:\nhttps://github.com/%s/releases/download/prueba/LHs-Track.apk' "$SHORT" "$MSG" "$GITHUB_REPOSITORY")
           git tag -f prueba
           git push -f origin refs/tags/prueba
           if gh release view prueba >/dev/null 2>&1; then
-            gh release upload prueba StradaOS-prueba.apk --clobber
+            gh release upload prueba LHs-Track.apk --clobber
             gh release edit prueba --title "Prueba · $SHORT" --notes "$NOTES" --prerelease || true
           else
-            gh release create prueba StradaOS-prueba.apk --title "Prueba · $SHORT" --notes "$NOTES" --prerelease --latest=false
+            gh release create prueba LHs-Track.apk --title "Prueba · $SHORT" --notes "$NOTES" --prerelease --latest=false
           fi
