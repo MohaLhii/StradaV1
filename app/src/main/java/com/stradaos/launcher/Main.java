@@ -8160,6 +8160,24 @@ public class Main extends Activity {
         return f;
     }
 
+    /** StradaV1: nombre corto debajo del botón de la barra. */
+    private String v1Short(String t, int i) {
+        if (t.startsWith("fn:")) {
+            String fn = t.substring(3);
+            if ("nav".equals(fn)) return "Navegar";
+            if ("carplay".equals(fn)) return "CarPlay";
+            if ("aa".equals(fn)) return "Auto";
+            if ("obd".equals(fn)) return "OBD";
+            if ("carset".equals(fn)) return "Coche";
+            if ("nav_home".equals(fn)) return "Casa";
+            if ("nav_work".equals(fn)) return "Trabajo";
+            if ("music".equals(fn)) return "Música";
+            if ("phone".equals(fn)) return "Móvil";
+        }
+        String n = i >= 0 ? dockName(i) : "";
+        return n.length() > 8 ? n.substring(0, 8) : n;
+    }
+
     /** La barra de apps: la hora, el mapa, tus botones y, al final, todas las apps y los ajustes. */
     private void crBuildRail() {
         Cristal.Glass g = crGlass(33);
@@ -8203,14 +8221,35 @@ public class Main extends Activity {
         boolean roll = step < 44;
         if (roll) step = 48;
         float is = Math.min(isz, step - 6);
+        // StradaV1: con el nombre debajo de cada botón (en horizontal), para saber qué hace cada uno
+        final boolean v1Lbl = !vertical && !roll && step >= 58;
+        if (v1Lbl) is = Math.min(is, step - 20);
         for (int k = 0; k < n; k++) {
             final int i = k == 0 ? -1 : idx.get(k - 1);
             View v = crDockItem(k == 0 ? "fn:nav" : dockTarget(i), is);
             v.setContentDescription(k == 0 ? I18n.t("Navegación") : I18n.t(dockName(i)));
+            if (v1Lbl) {
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER);
+                cell.addView(v, new LinearLayout.LayoutParams((int) (is * s), (int) (is * s)));
+                TextView lb = crTv(v1Short(k == 0 ? "fn:nav" : dockTarget(i), i), 9.5f, false, true);
+                lb.setTextSize(TypedValue.COMPLEX_UNIT_PX, 9.5f * s);
+                lb.setGravity(Gravity.CENTER);
+                lb.setSingleLine(true);
+                lb.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams((int) (crRailW * s), -2);
+                llp.topMargin = (int) (2 * s);
+                cell.addView(lb, llp);
+                v.setClickable(false);
+                v = cell;
+                list.addView(v, new LinearLayout.LayoutParams((int) (crRailW * s), (int) (step * s)));
+            } else {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (is * s), (int) (is * s));
             int m = (int) ((step - is) / 2 * s);
             if (vertical) lp.leftMargin = lp.rightMargin = m; else lp.topMargin = lp.bottomMargin = m;
             list.addView(v, lp);
+            }
             v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) {
                 // «Mapa»: con otra app elegida para el inicio, cambia entre las dos; si no, la navegación
                 if (i >= 0) runDock(i); else if (winReady()) winToggle(); else openNavApp();

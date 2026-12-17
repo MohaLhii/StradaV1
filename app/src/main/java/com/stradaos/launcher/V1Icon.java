@@ -47,12 +47,10 @@ final class V1Icon extends View {
                 c.drawPath(path, p);
                 break;
             }
-            case "carplay": case "aa": {   // pantalla con un coche
-                r.set(3, 4, 21, 17); c.drawRoundRect(r, 3, 3, p);
-                c.drawLine(9, 20.5f, 15, 20.5f, p);
-                path.moveTo(7.5f, 13); path.lineTo(8.6f, 9.6f); path.lineTo(15.4f, 9.6f); path.lineTo(16.5f, 13); path.close();
-                c.drawPath(path, p);
-                if ("aa".equals(fn)) c.drawLine(12, 17, 12, 20.5f, p);
+            case "carplay": case "aa": {   // cuadrado redondeado con el triángulo de «reproducir»
+                r.set(3.5f, 3.5f, 20.5f, 20.5f); c.drawRoundRect(r, 5, 5, p);
+                path.moveTo(10, 8); path.lineTo(16, 12); path.lineTo(10, 16); path.close();
+                p.setStyle(Paint.Style.FILL); c.drawPath(path, p);
                 break;
             }
             case "obd": {   // reloj del motor
@@ -61,10 +59,15 @@ final class V1Icon extends View {
                 p.setStyle(Paint.Style.FILL); c.drawCircle(12, 13.5f, 1.4f, p);
                 break;
             }
-            case "carset": {   // deslizadores (ajustes del coche)
-                c.drawLine(4, 7, 20, 7, p); c.drawLine(4, 12, 20, 12, p); c.drawLine(4, 17, 20, 17, p);
+            case "carset": {   // coche de frente con un engranaje pequeño (ajustes del coche)
+                path.moveTo(4, 15); path.lineTo(5.5f, 9.5f); path.quadTo(6, 8, 7.5f, 8); path.lineTo(16.5f, 8);
+                path.quadTo(18, 8, 18.5f, 9.5f); path.lineTo(20, 15); path.lineTo(20, 18.5f); path.lineTo(4, 18.5f); path.close();
+                c.drawPath(path, p);
+                c.drawLine(4.5f, 12.5f, 19.5f, 12.5f, p);
                 p.setStyle(Paint.Style.FILL);
-                c.drawCircle(15, 7, 2.3f, p); c.drawCircle(8, 12, 2.3f, p); c.drawCircle(13, 17, 2.3f, p);
+                c.drawCircle(7.5f, 15.5f, 1.2f, p); c.drawCircle(16.5f, 15.5f, 1.2f, p);
+                r.set(5, 18.5f, 8, 21); c.drawRoundRect(r, 0.8f, 0.8f, p);
+                r.set(16, 18.5f, 19, 21); c.drawRoundRect(r, 0.8f, 0.8f, p);
                 break;
             }
             case "nav_home": {   // casa
