@@ -2074,7 +2074,7 @@ public class LiveMapView extends View {
         lblTxt.setTextSize(poiTs);
         lblHalo.setTextSize(poiTs);
         float ir = 7.5f * s;   // StradaV1: radio del icono
-        for (int i = 0; i < lblPlaces.size() && lblUsed.size() < 48; i++) {
+        for (int i = 0; i < lblPlaces.size() && lblUsed.size() < 110; i++) {   // StradaV1: todos los nombres que quepan
             PlaceDrawRef ref = lblPlaces.get(i);
             OfflineMap.PlaceLabel pl = ref.pl;
             if (!pl.isPoi) continue;

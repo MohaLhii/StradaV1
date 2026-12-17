@@ -565,7 +565,7 @@ public class OfflineMap {
             if (rank > 0 && name != null) {
                 int minZ = rank >= 4 ? 0 : rank == 3 ? 13 : 15;
                 if (z >= minZ) out.places.add(new Object[]{name, (float) ((lonX(lo, z) - x) * size), (float) ((latY(la, z) - y) * size), rank});
-            } else if (name != null && cat == 0 && poiMinZ == 0 && generic && z >= 17) {
+            } else if (name != null && cat == 0 && poiMinZ == 0 && generic && z >= 16) {
                 // StradaV1: cualquier sitio con nombre (ITV, talleres, tiendas, oficinas…), de cerca
                 out.places.add(new Object[]{name, (float) ((lonX(lo, z) - x) * size), (float) ((latY(la, z) - y) * size), 0, Boolean.TRUE, CAT_OTHER});
             } else if ((name != null || cat == CAT_FUEL || cat == CAT_HEALTH || cat == CAT_PARKING || cat == CAT_SHOP)
