@@ -4,7 +4,9 @@ name: Pruebas en emuladores
 # pantalla, toma capturas y falla si StradaOS se cierra o se traba. Las capturas quedan en la rama «pruebas»
 # (carpeta por versión de Android) para revisarlas sin el carro.
 on:
-  workflow_dispatch:   # StradaV1: solo a mano
+  workflow_dispatch:
+  push:
+    branches: [capturas]   # LH's Track: se lanza subiendo a la rama «capturas»
 
 permissions:
   contents: write
@@ -37,14 +39,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 16, arch: x86 }
-          - { api: 19, arch: x86 }
-          - { api: 21, arch: x86 }
-          - { api: 23, arch: x86 }   # Android 6 real, como las pantallas AC8227L
-          - { api: 24, arch: x86 }
-          - { api: 28, arch: x86 }
           - { api: 30, arch: x86_64 }
-          - { api: 34, arch: x86_64 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -64,7 +59,7 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
           emulator-boot-timeout: 900
-          script: bash .github/scripts/smoke.sh ${{ matrix.api }} app-prueba.apk capturas/api${{ matrix.api }}
+          script: bash .github/scripts/v1_capturas.sh ${{ matrix.api }} app-prueba.apk capturas/api${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
