@@ -8282,12 +8282,17 @@ public class Main extends Activity {
             place(g, crAmTv, 14, crDockH / 2 + 5, 66, 17);
             a0 = 88; avail = crRailW - a0 - 2 * 60 - 14;
         } else {
-            place(g, timeTv, 0, 16, crRailW, 22);
-            place(g, crAmTv, 0, 38, crRailW, 15);
+            // StradaV1: el logo de LH's Track arriba de la barra, encima de la hora
+            ImageView lg = new ImageView(this);
+            lg.setImageBitmap(asset("logo.png"));
+            lg.setContentDescription("LH's Track");
+            place(g, lg, crRailW / 2 - 17, 12, 34, 34);
+            place(g, timeTv, 0, 52, crRailW, 22);
+            place(g, crAmTv, 0, 74, crRailW, 15);
             View line = new View(this);
             line.setBackgroundColor(Cristal.off(LIGHT));
-            place(g, line, crRailW / 2 - 13, 62, 26, 1);
-            a0 = 72; avail = crDockH - a0 - 2 * 56 - 16;
+            place(g, line, crRailW / 2 - 13, 98, 26, 1);
+            a0 = 108; avail = crDockH - a0 - 2 * 56 - 16;
         }
         float step = Math.min(vertical ? isz + 12 : isz + 24, avail / n);   // StradaV1: sitio para el nombre
         boolean roll = step < 44;
