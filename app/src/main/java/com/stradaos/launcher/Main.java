@@ -1712,6 +1712,10 @@ public class Main extends Activity {
         String rs = prefs.getString("rail_side", "auto");
         railLeft = "left".equals(rs) || (!"right".equals(rs) && playerLeft);
         dockLabels = prefs.getBoolean("dock_labels", true);
+        // StradaV1: Moha's Theme siempre (no se puede cambiar) y el modo noche con las luces del coche
+        if (V1_LOCKED && (!Cristal.ID.equals(prefs.getString("premium_theme", null)) || !"system".equals(prefs.getString("theme", null)))) {
+            prefs.edit().putString("premium_theme", Cristal.ID).putString("theme", "system").apply();
+        }
         // StradaV1: la primera vez, el mapa a pantalla completa (tema Cristal) con el panel grande escondido
         if (!prefs.getBoolean("v1_init", false)) {
             prefs.edit().putBoolean("v1_init", true).putString("premium_theme", Cristal.ID).putBoolean("cr_hidden", true)
@@ -1728,8 +1732,7 @@ public class Main extends Activity {
             prefs.edit().putBoolean("v1_init3", true).putBoolean("v1_init4", true).putString("theme", "system").apply();
         }
         if (!prefs.getBoolean("v1_init2", false)) {   // StradaV1: botón «Ir a Casa» con la casa de Moha
-            prefs.edit().putBoolean("v1_init2", true).putInt("dock_count", 5).putString("dock_3", "fn:nav_home")
-                .putString("v1_home_query", "Calle Joan Fuster 2, l'Alcora, 12110 Castellón").apply();
+            prefs.edit().putBoolean("v1_init2", true).putInt("dock_count", 5).putString("dock_3", "fn:nav_home").apply();
         }
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
         premium = premiumActive();
@@ -15759,7 +15762,8 @@ public class Main extends Activity {
         C_STYLE = 11;
     /** Orden en pantalla (los números de categoría no cambian: los usan los ganchos de prueba «ajustes:N»). */
     // 2.42 (Bloque 28): en tres grupos: Pantalla · Tu carro · StradaOS
-    static final int[] CAT_ORDER = {0, C_STYLE, C_LOOK, C_HOME, C_DOCK, C_VEHICLE, C_MAINT, C_MAP, C_MUSIC, C_CONN, C_SYS, C_ABOUT};
+    // StradaV1: un solo tema (Moha's Theme) que no se puede cambiar: sin Personalización, Apariencia ni Pantalla de inicio
+    static final int[] CAT_ORDER = {0, C_DOCK, C_VEHICLE, C_MAINT, C_MAP, C_MUSIC, C_CONN, C_SYS, C_ABOUT};
     /** Título del grupo que empieza en esta categoría (barra lateral de Ajustes), o null. */
     static String catGroup(int c) { return c == C_STYLE ? "Pantalla" : c == C_VEHICLE ? "Tu carro" : c == C_SYS ? "LH's Track" : null; }
 
@@ -16056,6 +16060,7 @@ public class Main extends Activity {
     }
 
     private void catStyle(LinearLayout body) {
+        if (V1_LOCKED) { v1LockedInfo(body); return; }
         secThemeOwn(body);   // 2.42: lo propio del tema premium puesto (antes en Pantalla de inicio)
         TextView intro = tv("Cambia el aspecto de la pantalla de inicio con un toque. Puedes seguir ajustando cada detalle en las demás secciones.", 13, MUTED, false);
         multiLine(intro);
@@ -16550,6 +16555,7 @@ public class Main extends Activity {
     }
 
     private void catLook(LinearLayout body) {
+        if (V1_LOCKED) { v1LockedInfo(body); return; }
         LinearLayout c = section(body, "Tema");
         String t = prefs.getString("theme", "dark");
         final String[] themes = {"dark", "light", "auto", "system"};
@@ -16701,6 +16707,7 @@ public class Main extends Activity {
      *  usa sale atenuado y dice por qué (2.42, Bloque 28). El mapa pasó a Mapa y clima; el reposo y la pantalla
      *  completa, a Sistema; los ajustes propios del tema, a Personalización. */
     private void catHome(LinearLayout body) {
+        if (V1_LOCKED) { v1LockedInfo(body); return; }
         themeBanner(body);
         if (boxW > 0 && canVertical(boxW, boxH)) {
             // Solo en pantallas casi cuadradas o verticales (en las horizontales no tiene sentido).
@@ -18377,6 +18384,13 @@ public class Main extends Activity {
             .setNeutralButton("Borrar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 Guard.clear(Main.this); toast("Registro borrado"); if (settingsView != null) showSettings(settingsCat); } })
             .show();
+    }
+
+    static final boolean V1_LOCKED = true;   // StradaV1: el aspecto es fijo para todos los que instalen la app
+
+    private void v1LockedInfo(LinearLayout body) {
+        LinearLayout c = section(body, "Moha's Theme");
+        row(c, "Moha's Theme", "El aspecto de LH's Track es fijo: mapa a pantalla completa, cristal y modo noche con las luces del coche.", null, null);
     }
 
     private void catAbout(LinearLayout body) {
