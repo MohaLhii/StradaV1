@@ -1,0 +1,133 @@
+package com.stradaos.launcher;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.view.View;
+
+/**
+ * StradaV1: iconos propios de trazo fino y redondeado (estilo de los sistemas de coche modernos), dibujados con
+ * trazos: nítidos a cualquier tamaño. Diseño original; no copia iconos de ninguna marca.
+ */
+final class V1Icon extends View {
+    static boolean has(String fn) {
+        return "nav".equals(fn) || "carplay".equals(fn) || "aa".equals(fn) || "obd".equals(fn) || "carset".equals(fn)
+            || "nav_home".equals(fn) || "nav_work".equals(fn) || "apps".equals(fn) || "settings".equals(fn)
+            || "music".equals(fn) || "phone".equals(fn) || "bt".equals(fn) || "cam".equals(fn) || "radio".equals(fn);
+    }
+
+    private final String fn;
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private final RectF r = new RectF();
+
+    V1Icon(Context c, String fn, int color) {
+        super(c);
+        this.fn = fn;
+        p.setColor(color);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        float w = getWidth(), h = getHeight(), sz = Math.min(w, h);
+        c.save();
+        c.translate((w - sz) / 2, (h - sz) / 2);
+        float u = sz / 24f;   // se dibuja en una cuadrícula de 24 × 24
+        c.scale(u, u);
+        p.setStrokeWidth(1.7f);
+        p.setStyle(Paint.Style.STROKE);
+        path.reset();
+        switch (fn) {
+            case "nav": {   // flecha de navegación
+                path.moveTo(12, 3); path.lineTo(19, 20); path.lineTo(12, 16.5f); path.lineTo(5, 20); path.close();
+                c.drawPath(path, p);
+                break;
+            }
+            case "carplay": case "aa": {   // pantalla con un coche
+                r.set(3, 4, 21, 17); c.drawRoundRect(r, 3, 3, p);
+                c.drawLine(9, 20.5f, 15, 20.5f, p);
+                path.moveTo(7.5f, 13); path.lineTo(8.6f, 9.6f); path.lineTo(15.4f, 9.6f); path.lineTo(16.5f, 13); path.close();
+                c.drawPath(path, p);
+                if ("aa".equals(fn)) c.drawLine(12, 17, 12, 20.5f, p);
+                break;
+            }
+            case "obd": {   // reloj del motor
+                r.set(3.5f, 5, 20.5f, 22); c.drawArc(r, 150, 240, false, p);
+                c.drawLine(12, 13.5f, 16, 9.5f, p);
+                p.setStyle(Paint.Style.FILL); c.drawCircle(12, 13.5f, 1.4f, p);
+                break;
+            }
+            case "carset": {   // deslizadores (ajustes del coche)
+                c.drawLine(4, 7, 20, 7, p); c.drawLine(4, 12, 20, 12, p); c.drawLine(4, 17, 20, 17, p);
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(15, 7, 2.3f, p); c.drawCircle(8, 12, 2.3f, p); c.drawCircle(13, 17, 2.3f, p);
+                break;
+            }
+            case "nav_home": {   // casa
+                path.moveTo(3.5f, 11); path.lineTo(12, 4); path.lineTo(20.5f, 11);
+                c.drawPath(path, p);
+                path.reset();
+                path.moveTo(6, 9.5f); path.lineTo(6, 20); path.lineTo(18, 20); path.lineTo(18, 9.5f);
+                c.drawPath(path, p);
+                r.set(10, 14, 14, 20); c.drawRoundRect(r, 1, 1, p);
+                break;
+            }
+            case "nav_work": {   // maletín
+                r.set(3.5f, 8, 20.5f, 19.5f); c.drawRoundRect(r, 2.5f, 2.5f, p);
+                path.moveTo(9, 8); path.lineTo(9, 5.5f); path.lineTo(15, 5.5f); path.lineTo(15, 8); c.drawPath(path, p);
+                c.drawLine(3.5f, 13, 20.5f, 13, p);
+                break;
+            }
+            case "apps": {   // cuadrícula de 3 × 3
+                p.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) c.drawCircle(6 + i * 6, 6 + j * 6, 1.9f, p);
+                break;
+            }
+            case "settings": {   // engranaje
+                c.drawCircle(12, 12, 3.2f, p);
+                for (int k = 0; k < 8; k++) {
+                    double a = Math.toRadians(k * 45);
+                    float x1 = (float) (12 + Math.cos(a) * 6.3), y1 = (float) (12 + Math.sin(a) * 6.3);
+                    float x2 = (float) (12 + Math.cos(a) * 8.6), y2 = (float) (12 + Math.sin(a) * 8.6);
+                    c.drawLine(x1, y1, x2, y2, p);
+                }
+                c.drawCircle(12, 12, 6.3f, p);
+                break;
+            }
+            case "music": {   // nota
+                c.drawLine(9, 17, 9, 5, p); c.drawLine(9, 5, 19, 3.5f, p); c.drawLine(19, 3.5f, 19, 15.5f, p);
+                c.drawCircle(6.5f, 17, 2.5f, p); c.drawCircle(16.5f, 15.5f, 2.5f, p);
+                break;
+            }
+            case "phone": {   // móvil
+                r.set(7, 3, 17, 21); c.drawRoundRect(r, 2.5f, 2.5f, p);
+                c.drawLine(10.5f, 18, 13.5f, 18, p);
+                break;
+            }
+            case "bt": {
+                path.moveTo(7, 7.5f); path.lineTo(16.5f, 16); path.lineTo(12, 20); path.lineTo(12, 4); path.lineTo(16.5f, 8);
+                path.lineTo(7, 16.5f);
+                c.drawPath(path, p);
+                break;
+            }
+            case "cam": {
+                r.set(3, 7, 21, 19); c.drawRoundRect(r, 3, 3, p);
+                path.moveTo(8.5f, 7); path.lineTo(10, 4.5f); path.lineTo(14, 4.5f); path.lineTo(15.5f, 7); c.drawPath(path, p);
+                c.drawCircle(12, 13, 3.3f, p);
+                break;
+            }
+            case "radio": {
+                r.set(3, 8, 21, 20); c.drawRoundRect(r, 2.5f, 2.5f, p);
+                c.drawLine(7, 8, 17, 3.5f, p);
+                c.drawCircle(15.5f, 14, 2.6f, p);
+                c.drawLine(6.5f, 12, 10, 12, p); c.drawLine(6.5f, 15.5f, 10, 15.5f, p);
+                break;
+            }
+        }
+        c.restore();
+    }
+}

@@ -51,7 +51,8 @@ final class Cristal {
     /** El velo del vidrio. Con el mapa en otro modo que la interfaz (claro debajo de vidrio oscuro) va más cargado. */
     static int veil(boolean l, boolean mapLight) {
         boolean cross = l != mapLight;
-        return l ? (cross ? 0xB8FFFFFF : 0x73FFFFFF) : (cross ? 0xB8121826 : 0x99121826);
+        // StradaV1: vidrio más transparente, al estilo del «vidrio líquido» de los sistemas nuevos
+        return l ? (cross ? 0x9EFFFFFF : 0x59FFFFFF) : (cross ? 0x99121826 : 0x6B121826);
     }
 
     /** Verde de la tarjeta de la guía. */

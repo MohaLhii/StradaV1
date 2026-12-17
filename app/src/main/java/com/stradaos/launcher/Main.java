@@ -8130,6 +8130,16 @@ public class Main extends Activity {
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             ic = iv;
             z = isz * 0.94f;
+        } else if (V1Icon.has(target.startsWith("fn:") ? target.substring(3) : "apps")) {
+            // StradaV1: botón redondo de vidrio con icono blanco de trazo fino (estilo de los sistemas nuevos)
+            String fn = target.startsWith("fn:") ? target.substring(3) : "apps";
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(LIGHT ? 0x8CFFFFFF : 0x2EFFFFFF);
+            g.setStroke((int) Math.max(1, 1 * s), LIGHT ? 0x33000000 : 0x4DFFFFFF);
+            f.setBackground(g);
+            z = isz * 0.52f;
+            ic = new V1Icon(this, fn, LIGHT ? 0xFF1C1C1E : 0xFFFFFFFF);
         } else {
             String fn = target.startsWith("fn:") ? target.substring(3) : "apps";
             boolean plain = "apps".equals(fn) || "settings".equals(fn);
@@ -8157,6 +8167,7 @@ public class Main extends Activity {
         // hora
         timeTv = crTv("", 18, false, true);
         timeTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (vertical ? 21 : 18) * s);
+        timeTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));   // StradaV1: hora más fina
         timeTv.setGravity(Gravity.CENTER);
         timeTv.setEllipsize(null);
         crAmTv = crTv("", 11, true, true);
