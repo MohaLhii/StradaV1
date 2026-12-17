@@ -4,10 +4,7 @@ name: Pruebas en emuladores
 # pantalla, toma capturas y falla si StradaOS se cierra o se traba. Las capturas quedan en la rama «pruebas»
 # (carpeta por versión de Android) para revisarlas sin el carro.
 on:
-  push:
-    branches: [ main ]
-    paths: [ 'app/**', '.github/workflows/pruebas.yml', '.github/scripts/smoke.sh' ]
-  workflow_dispatch:
+  workflow_dispatch:   # StradaV1: solo a mano
 
 permissions:
   contents: write
