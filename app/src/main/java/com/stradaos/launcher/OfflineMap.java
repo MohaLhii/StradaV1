@@ -400,6 +400,10 @@ public class OfflineMap {
         return 0;
     }
 
+    /** StradaV1: claves de sitios que se muestran con su nombre aunque no tengan icono propio. */
+    static final java.util.HashSet<String> GENERIC_KEYS = new java.util.HashSet<String>(java.util.Arrays.asList(
+        "amenity", "shop", "tourism", "office", "craft", "healthcare", "historic", "club", "emergency"));
+
     static volatile boolean wantPois;   // también los POI principales (hospitales, gasolineras, parques…)
 
     static final class RoadLabel {
@@ -516,6 +520,7 @@ public class OfflineMap {
             int sp = b.byte8();
             int nt = sp & 0x0f;
             int rank = 0, poiRank = 0, poiMinZ = 0, cat = 0;
+            boolean generic = false;   // StradaV1: comercio, oficina, servicio… (con nombre se muestra de cerca)
             boolean withPois = wantPois;
             for (int t = 0; t < nt; t++) {
                 int id = b.uvar();
@@ -531,6 +536,7 @@ public class OfflineMap {
                             : "neighbourhood".equals(v) || "quarter".equals(v) ? 2 : "hamlet".equals(v) ? 1 : 0;
                 } else if (withPois && rank == 0) {   // PR #107: POI principales (solo con los nombres al derecho)
                     String k = poiK[id], v = poiV[id];
+                    if (GENERIC_KEYS.contains(k)) generic = true;
                     int pc = poiCat(k, v);   // StradaV1: icono por tipo; supermercados, farmacias, cafés y parkings desde 16
                     if (pc != 0 && cat == 0) {
                         cat = pc;
@@ -559,6 +565,9 @@ public class OfflineMap {
             if (rank > 0 && name != null) {
                 int minZ = rank >= 4 ? 0 : rank == 3 ? 13 : 15;
                 if (z >= minZ) out.places.add(new Object[]{name, (float) ((lonX(lo, z) - x) * size), (float) ((latY(la, z) - y) * size), rank});
+            } else if (name != null && cat == 0 && poiMinZ == 0 && generic && z >= 17) {
+                // StradaV1: cualquier sitio con nombre (ITV, talleres, tiendas, oficinas…), de cerca
+                out.places.add(new Object[]{name, (float) ((lonX(lo, z) - x) * size), (float) ((latY(la, z) - y) * size), 0, Boolean.TRUE, CAT_OTHER});
             } else if ((name != null || cat == CAT_FUEL || cat == CAT_HEALTH || cat == CAT_PARKING || cat == CAT_SHOP)
                     && poiMinZ > 0 && z >= poiMinZ) {
                 // StradaV1: también sin nombre (farmacia, gasolinera…): solo el icono
@@ -591,9 +600,20 @@ public class OfflineMap {
                 if ("tunnel".equals(wayK[id]) && !"no".equals(wayV[id])) tunnel = true;
             }
             int kind = classify(tagIds, nt, z);
-            if (kind == 0) { b.p = end; continue; }
+            // StradaV1: áreas con nombre (ITV, polígono, centro comercial, edificio…): su nombre en el centro, de cerca
+            int lcat = 0;
+            if (z >= 16) for (int t = 0; t < nt; t++) {
+                String k = wayK[tagIds[t]], v = wayV[tagIds[t]];
+                int pc = poiCat(k, v);
+                if (pc != 0) { lcat = pc; break; }
+                if (GENERIC_KEYS.contains(k)) lcat = CAT_OTHER;
+            }
+            if (kind == 0 && lcat == 0) { b.p = end; continue; }
             int fb = b.byte8();
             String name = (fb & 0x80) != 0 ? local(b.str()) : null;
+            if (kind == 0 && name == null) { b.p = end; continue; }
+            boolean areaLabel = name != null && z >= 16 && (kind == 0 || kind == BUILDING || kind == URBAN || lcat != 0)
+                    && kind < ROAD && kind != RAIL && kind != RIVER && kind != STREAM;
             if ((fb & 0x40) != 0) b.str();
             String ref = (fb & 0x20) != 0 ? b.str() : null;   // número de la vía («45»), para el nombre de la calle (#85)
             if ((fb & 0x10) != 0) { b.svar(); b.svar(); }
@@ -623,6 +643,11 @@ public class OfflineMap {
                     pts[c] = p;
                 }
                 if (maxx < -margin || minx > size + margin || maxy < -margin || miny > size + margin) continue;
+                if (areaLabel && k == 0) {
+                    float cx = (minx + maxx) * 0.5f, cy = (miny + maxy) * 0.5f;
+                    out.places.add(new Object[]{name, cx, cy, 0, Boolean.TRUE, lcat == CAT_PARK ? CAT_PARK : lcat});
+                }
+                if (kind == 0) continue;   // solo el nombre: no se dibuja nada
                 W w = new W();
                 w.kind = kind; w.layer = layer; w.tunnel = tunnel; w.name = name; w.ref = ref; w.pts = pts;
                 out.ways.add(w);
