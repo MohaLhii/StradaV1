@@ -7534,6 +7534,7 @@ public class Main extends Activity {
         }
         if (crNavBox != null) crNavBox.setTranslationX(p[6] * s);
         if (crSearch != null) crSearch.setTranslationX(p[6] * s);
+        if (v1Hud != null) v1Hud.setTranslationX(p[6] * s);
         if (crPill != null) crPill.setTranslationX(p[7] * s);
         if (crCtl != null) crCtl.setTranslationX(p[8] * s);
         if (crStripBox != null) { crStripBox.setTranslationX(p[9] * s); crStripBox.setTranslationY(p[10] * s); }
