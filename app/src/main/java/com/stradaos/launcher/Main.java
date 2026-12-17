@@ -2409,6 +2409,7 @@ public class Main extends Activity {
         if (d / dt > 70) { odoLast = l; return; }           // salto imposible (> 250 km/h): se descarta
         odoLast = l;
         odoAdd(d);
+        v1TripStep(d);
     }
 
     /** Suma metros al kilometraje estimado; se guarda cada 200 m o cada minuto. */
@@ -2841,6 +2842,7 @@ public class Main extends Activity {
 
     /** El odómetro estimado se necesita para el aceite o para alguna tarea por kilómetros. */
     private boolean odoNeeded() {
+        if (true) return true;   // StradaV1: siempre (resumen y registro de viajes)
         if (oilOn()) return true;
         for (org.json.JSONObject o : maint()) if (o.optDouble("km", 0) > 0) return true;
         return false;
@@ -7721,7 +7723,126 @@ public class Main extends Activity {
 
     // ───────────────────────── StradaV1: brújula y km desde el cambio de aceite ─────────────────────────
     private View v1Hud;
-    private TextView v1OilTv;
+    private TextView v1OilTv, v1TempTv;
+
+    /** Temperatura exterior del termómetro del coche (pantallas FYT con caja CAN); si no llega, nada. */
+    private void v1RenderTemp() {
+        if (v1TempTv == null) return;
+        int t = fyt != null ? fyt.tempDeci : Integer.MIN_VALUE;
+        if (t == Integer.MIN_VALUE) { v1TempTv.setVisibility(View.GONE); return; }
+        v1TempTv.setVisibility(View.VISIBLE);
+        v1TempTv.setText(String.format(java.util.Locale.ROOT, "%.0f °C", t / 10f));
+        v1TempTv.setTextColor(t <= 30 ? 0xFF4FC3F7 : Cristal.text(LIGHT));   // 3 °C o menos: azul (posible hielo)
+    }
+
+    // ───────────────────────── StradaV1: resumen y registro de viajes (sin OBD) ─────────────────────────
+    // Km y tiempo por GPS; el consumo es el medio que pone el usuario (L/100 km) y el coste, con su precio del gasóleo.
+    // El viaje termina tras 3 min parado; si la pantalla se apagó con el coche, el resumen sale al volver a encenderla.
+    private static final long V1_TRIP_END_MS = 3 * 60 * 1000;
+
+    private void v1TripStep(float m) {
+        long now = System.currentTimeMillis();
+        android.content.SharedPreferences.Editor e = prefs.edit();
+        if (prefs.getLong("v1_trip_t0", 0) == 0) e.putLong("v1_trip_t0", now).putFloat("v1_trip_m", 0);
+        e.putFloat("v1_trip_m", prefs.getFloat("v1_trip_m", 0) + m).putLong("v1_trip_last", now).apply();
+    }
+
+    private final Runnable v1TripCheck = new Runnable() { public void run() {
+        h.removeCallbacks(this);
+        long t0 = prefs.getLong("v1_trip_t0", 0), last = prefs.getLong("v1_trip_last", 0);
+        if (t0 > 0 && System.currentTimeMillis() - last > V1_TRIP_END_MS) v1EndTrip();
+        h.postDelayed(this, 30000);
+    }};
+
+    private float v1L100() { return prefs.getFloat("v1_l100", 5.0f); }
+    private float v1Price() { return prefs.getFloat("v1_fuel_price", 1.45f); }
+
+    private void v1EndTrip() {
+        long t0 = prefs.getLong("v1_trip_t0", 0), last = prefs.getLong("v1_trip_last", 0);
+        float km = prefs.getFloat("v1_trip_m", 0) / 1000f;
+        prefs.edit().putLong("v1_trip_t0", 0).putFloat("v1_trip_m", 0).apply();
+        if (km < 0.5f || t0 == 0) return;
+        long min = Math.max(1, (last - t0) / 60000);
+        float litres = km * v1L100() / 100f, euros = litres * v1Price();
+        try {   // registro: los últimos 100 viajes
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("t", t0); o.put("km", km); o.put("min", min); o.put("l100", v1L100()); o.put("eur", euros);
+            a.put(o);
+            org.json.JSONArray b = new org.json.JSONArray();
+            for (int i = Math.max(0, a.length() - 100); i < a.length(); i++) b.put(a.get(i));
+            prefs.edit().putString("v1_trips", b.toString()).apply();
+        } catch (Throwable ignored) { }
+        v1ShowTrip(km, min, litres, euros);
+    }
+
+    private static String v1Dur(long min) { return min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min"; }
+
+    private void v1ShowTrip(float km, long min, float litres, float euros) {
+        java.util.Locale es = new java.util.Locale("es", "ES");
+        String msg = String.format(es, "🛣  %.1f km\n⏱  %s\n⛽  %.1f L/100 km  ·  %.2f L\n💶  %.2f €  (a %.3f €/L)\n\nConsumo estimado (sin OBD).",
+            km, v1Dur(min), v1L100(), litres, euros, v1Price());
+        try {
+            new TB(this, dlg()).setTitle("Resumen del viaje").setMessage(msg)
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Precio y consumo", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { v1EditFuel(); } })
+                .setNegativeButton("Historial", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { v1ShowTrips(); } })
+                .show();
+        } catch (Throwable ignored) { }
+    }
+
+    /** Precio del gasóleo (€/L) y consumo medio (L/100 km). */
+    private void v1EditFuel() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int pd = (int) (20 * s);
+        col.setPadding(pd, pd / 2, pd, 0);
+        final android.widget.EditText price = new android.widget.EditText(this), cons = new android.widget.EditText(this);
+        int num = android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL;
+        price.setInputType(num); cons.setInputType(num);
+        price.setText(String.valueOf(v1Price())); cons.setText(String.valueOf(v1L100()));
+        TextView l1 = new TextView(this); l1.setText("Precio del gasóleo (€/L)");
+        TextView l2 = new TextView(this); l2.setText("Consumo medio (L/100 km)");
+        col.addView(l1); col.addView(price); col.addView(l2); col.addView(cons);
+        new TB(this, dlg()).setTitle("Precio y consumo").setView(col)
+            .setPositiveButton("Guardar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                try {
+                    float p = Float.parseFloat(price.getText().toString().replace(',', '.'));
+                    float c = Float.parseFloat(cons.getText().toString().replace(',', '.'));
+                    if (p > 0 && p < 10 && c > 1 && c < 30) {
+                        prefs.edit().putFloat("v1_fuel_price", p).putFloat("v1_l100", c).apply();
+                        toast("Guardado");
+                    } else toast("Valores no válidos");
+                } catch (Throwable e) { toast("Valores no válidos"); }
+            }})
+            .setNegativeButton("Cancelar", null).show();
+    }
+
+    /** Registro de viajes (mantener presionado «Aceite» sobre el mapa). */
+    private void v1ShowTrips() {
+        java.util.Locale es = new java.util.Locale("es", "ES");
+        StringBuilder sb = new StringBuilder();
+        float tk = 0, te = 0;
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
+            java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("dd/MM HH:mm", es);
+            for (int i = a.length() - 1; i >= 0; i--) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                float km = (float) o.optDouble("km"), eur = (float) o.optDouble("eur");
+                tk += km; te += eur;
+                sb.append(String.format(es, "%s  ·  %.1f km  ·  %s  ·  %.2f €\n", df.format(new java.util.Date(o.optLong("t"))),
+                    km, v1Dur(o.optLong("min")), eur));
+            }
+        } catch (Throwable ignored) { }
+        String head = sb.length() == 0 ? "Todavía no hay viajes." : String.format(es, "Total: %.0f km · %.2f €\n\n", tk, te);
+        new TB(this, dlg()).setTitle("Registro de viajes").setMessage(head + sb)
+            .setPositiveButton("OK", null)
+            .setNeutralButton("Precio y consumo", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { v1EditFuel(); } })
+            .show();
+    }
 
     /** Abajo a la izquierda de lo libre: una brújula transparente y, al lado, los km desde el último cambio de aceite. */
     private void v1BuildHud() {
@@ -7761,6 +7882,15 @@ public class Main extends Activity {
         olp.leftMargin = (int) (10 * s);
         row.addView(v1OilTv, olp);
         v1OilTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { badgeMenu(); } });
+        v1OilTv.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { v1ShowTrips(); return true; } });
+        v1TempTv = crTv("", 13, false, true);
+        v1TempTv.setShadowLayer(3 * s, 0, 0, LIGHT ? 0xCCFFFFFF : 0xCC000000);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.leftMargin = (int) (12 * s);
+        row.addView(v1TempTv, tlp);
+        v1RenderTemp();
+        h.removeCallbacks(v1TripCheck);
+        h.postDelayed(v1TripCheck, 5000);
         place(board, row, 0, boardH - CR_M - 46 - 4, 260, 50);
         row.setTranslationX(crEdgeL * s);
         v1Hud = row;
@@ -15043,6 +15173,7 @@ public class Main extends Activity {
     }
 
     private void updateCarData() {
+        v1RenderTemp();
         if (carDataTv == null) return;
         String t = carDataText();
         carDataTv.setText(t);
