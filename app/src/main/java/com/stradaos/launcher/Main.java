@@ -1700,6 +1700,10 @@ public class Main extends Activity {
         String rs = prefs.getString("rail_side", "auto");
         railLeft = "left".equals(rs) || (!"right".equals(rs) && playerLeft);
         dockLabels = prefs.getBoolean("dock_labels", true);
+        // StradaV1: la primera vez, el mapa a pantalla completa (tema Cristal) con el panel grande escondido
+        if (!prefs.getBoolean("v1_init", false)) {
+            prefs.edit().putBoolean("v1_init", true).putString("premium_theme", Cristal.ID).putBoolean("cr_hidden", true).apply();
+        }
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
         premium = premiumActive();
         Prem.style = premium ? prefs.getString("premium_theme", Aurora.ID) : Aurora.ID;
