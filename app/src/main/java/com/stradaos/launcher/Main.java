@@ -1722,10 +1722,6 @@ public class Main extends Activity {
                 .putInt("dock_count", 4).putString("dock_0", "fn:carplay").putString("dock_1", "fn:obd")
                 .putString("dock_2", "fn:carset").apply();
         }
-        if (!prefs.getBoolean("v1_init8", false)) {   // StradaV1: barra con CarPlay, OBD y Coche (Casa pasa a la derecha)
-            prefs.edit().putBoolean("v1_init8", true).putInt("dock_count", 3).putString("dock_0", "fn:carplay")
-                .putString("dock_1", "fn:obd").putString("dock_2", "fn:carset").apply();
-        }
         if (!prefs.getBoolean("v1_init6", false)) {   // StradaV1: navegador propio con el mapa descargado (no Waze)
             prefs.edit().putBoolean("v1_init6", true).putString("nav_app", "internal").putBoolean("nav_speed_cams", true).apply();
         }
@@ -1737,6 +1733,10 @@ public class Main extends Activity {
         }
         if (!prefs.getBoolean("v1_init2", false)) {   // StradaV1: botón «Ir a Casa» con la casa de Moha
             prefs.edit().putBoolean("v1_init2", true).putInt("dock_count", 5).putString("dock_3", "fn:nav_home").apply();
+        }
+        if (!prefs.getBoolean("v1_init9", false)) {   // StradaV1: barra con CarPlay, OBD y Coche (Casa pasa a la derecha)
+            prefs.edit().putBoolean("v1_init9", true).putInt("dock_count", 3).putString("dock_0", "fn:carplay")
+                .putString("dock_1", "fn:obd").putString("dock_2", "fn:carset").apply();
         }
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
         premium = premiumActive();
