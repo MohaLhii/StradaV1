@@ -1722,6 +1722,10 @@ public class Main extends Activity {
                 .putInt("dock_count", 4).putString("dock_0", "fn:carplay").putString("dock_1", "fn:obd")
                 .putString("dock_2", "fn:carset").apply();
         }
+        if (!prefs.getBoolean("v1_init8", false)) {   // StradaV1: barra con CarPlay, OBD y Coche (Casa pasa a la derecha)
+            prefs.edit().putBoolean("v1_init8", true).putInt("dock_count", 3).putString("dock_0", "fn:carplay")
+                .putString("dock_1", "fn:obd").putString("dock_2", "fn:carset").apply();
+        }
         if (!prefs.getBoolean("v1_init6", false)) {   // StradaV1: navegador propio con el mapa descargado (no Waze)
             prefs.edit().putBoolean("v1_init6", true).putString("nav_app", "internal").putBoolean("nav_speed_cams", true).apply();
         }
@@ -4270,7 +4274,7 @@ public class Main extends Activity {
             paintLimitSign();   // 2.48: el límite de la vía también se ve sin ruta
             if (camBadgeTv != null) camBadgeTv.setVisibility(View.GONE);
             if (crPill != null && !v1Idle && crPill.getVisibility() == View.GONE) crPill.setVisibility(View.VISIBLE);
-            mapTagBox.setVisibility(View.VISIBLE);
+            mapTagBox.setVisibility(V1_LOCKED && mapTagBox == crSearch ? View.GONE : View.VISIBLE);
             return;
         }
         mapTagBox.setVisibility(View.GONE);
@@ -6040,7 +6044,7 @@ public class Main extends Activity {
             ImageView li = new ImageView(this);
             li.setImageBitmap(asset("logo.png"));
             li.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            logo.addView(li, new LinearLayout.LayoutParams((int) (22 * s), (int) (22 * s)));
+            logo.addView(li, new LinearLayout.LayoutParams((int) (30 * s), (int) (30 * s)));
             TextView lt = tv("", 15, TEXT, true);
             lt.setText("LH's Track");
             lt.setPadding((int) (8 * s), 0, 0, 0);
@@ -7776,11 +7780,19 @@ public class Main extends Activity {
     private TextView v1OilTv, v1TempTv;
 
     /** Temperatura exterior del termómetro del coche (pantallas FYT con caja CAN); si no llega, nada. */
+    private float v1PillExtra() {
+        float e = v1OilTv != null ? 128 : 0;
+        if (v1TempTv != null && v1TempTv.getVisibility() == View.VISIBLE) e += 60;
+        return e;
+    }
+
+    private void crPillFitLater() { if (crPill != null) { h.removeCallbacks(crPillFit); h.post(crPillFit); } }
+
     private void v1RenderTemp() {
         if (v1TempTv == null) return;
         int t = fyt != null ? fyt.tempDeci : Integer.MIN_VALUE;
-        if (t == Integer.MIN_VALUE) { v1TempTv.setVisibility(View.GONE); return; }
-        v1TempTv.setVisibility(View.VISIBLE);
+        if (t == Integer.MIN_VALUE) { v1TempTv.setVisibility(View.GONE); crPillFitLater(); return; }
+        if (v1TempTv.getVisibility() != View.VISIBLE) { v1TempTv.setVisibility(View.VISIBLE); crPillFitLater(); }
         v1TempTv.setText(String.format(java.util.Locale.ROOT, "%.0f °C", t / 10f));
         v1TempTv.setTextColor(t <= 30 ? 0xFF4FC3F7 : Cristal.text(LIGHT));   // 3 °C o menos: azul (posible hielo)
     }
@@ -7896,7 +7908,7 @@ public class Main extends Activity {
 
     /** Abajo a la izquierda de lo libre: una brújula transparente y, al lado, los km desde el último cambio de aceite. */
     private void v1BuildHud() {
-        v1Hud = null; v1OilTv = null;
+        v1Hud = null;
         if (vertical) return;
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -7926,22 +7938,11 @@ public class Main extends Activity {
         };
         compass.setAlpha(0.85f);
         row.addView(compass, new LinearLayout.LayoutParams((int) (46 * s), (int) (46 * s)));
-        v1OilTv = crTv("", 13, false, true);
-        v1OilTv.setShadowLayer(3 * s, 0, 0, LIGHT ? 0xCCFFFFFF : 0xCC000000);
-        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-2, -2);
-        olp.leftMargin = (int) (10 * s);
-        row.addView(v1OilTv, olp);
-        v1OilTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { badgeMenu(); } });
-        v1OilTv.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { v1ShowTrips(); return true; } });
-        v1TempTv = crTv("", 13, false, true);
-        v1TempTv.setShadowLayer(3 * s, 0, 0, LIGHT ? 0xCCFFFFFF : 0xCC000000);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-        tlp.leftMargin = (int) (12 * s);
-        row.addView(v1TempTv, tlp);
+        v1RenderOil();
         v1RenderTemp();
         h.removeCallbacks(v1TripCheck);
         h.postDelayed(v1TripCheck, 5000);
-        place(board, row, 0, boardH - CR_M - 46 - 4, 260, 50);
+        place(board, row, 0, boardH - CR_M - 46 - 4, 56, 50);
         row.setTranslationX(crEdgeL * s);
         v1Hud = row;
         v1RenderOil();
@@ -7950,7 +7951,7 @@ public class Main extends Activity {
     /** «Aceite: 3.240 km» desde el último cambio (o «configurar»). */
     private void v1RenderOil() {
         if (v1OilTv == null) return;
-        if (!oilOn()) { v1OilTv.setText(I18n.t("Aceite: configurar")); return; }
+        if (!oilOn()) { v1OilTv.setText("Aceite: ajustar"); return; }
         float since = Math.max(0, odoKm() - prefs.getFloat("oil_last_km", 0));
         float left = oilNextKm() - odoKm();
         v1OilTv.setText("Aceite: " + fmtDist(since) + (Math.round(toUnit(left)) <= 0 ? "  ¡cambiar!" : ""));
@@ -8074,6 +8075,7 @@ public class Main extends Activity {
         search.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { pickFor("nav_app", "Navegación"); return true; } });
         crSearch = search;
         mapTagBox = search;
+        if (V1_LOCKED) search.setVisibility(View.GONE);   // StradaV1: ya está el botón Navegar en la barra
         mapTagTv = tv("", 13, TEXT, true);      // no se ve: updateFaroPill copia su texto mientras no hay GPS
         navSearchBtn = null;
     }
@@ -8084,6 +8086,17 @@ public class Main extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         int n = 0;
+        // StradaV1: arriba a la derecha, en el mismo recuadro: km desde el cambio de aceite y temperatura del coche
+        v1OilTv = crTv("", 14, false, true);
+        v1OilTv.setGravity(Gravity.CENTER);
+        v1OilTv.setPadding((int) (8 * s), 0, (int) (6 * s), 0);
+        v1OilTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { badgeMenu(); } });
+        v1OilTv.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { v1ShowTrips(); return true; } });
+        row.addView(v1OilTv, new LinearLayout.LayoutParams((int) (128 * s), -1));
+        v1TempTv = crTv("", 15, false, true);
+        v1TempTv.setGravity(Gravity.CENTER);
+        row.addView(v1TempTv, new LinearLayout.LayoutParams((int) (60 * s), -1));
+        int v1Extra = 128 + 60;
         boolean wx = prefs.getBoolean("weather_on", true);
         crWxTv = null; crWxIc = null;
         if (wx) {
@@ -8117,7 +8130,7 @@ public class Main extends Activity {
         row.addView(st, new LinearLayout.LayoutParams(-2, -1));
         crPillSt = st;
         crPillWx = wx;
-        crPillW = 16 + (wx ? 84 : 0) + n * 36;
+        crPillW = 16 + (wx ? 84 : 0) + n * 36 + v1Extra;
         row.setPadding((int) (8 * s), 0, (int) (8 * s), 0);
         g.addView(row, new FrameLayout.LayoutParams(-1, -1));
         if (!wx && n == 0) { crPillW = 0; g.setVisibility(View.GONE); }
@@ -8132,7 +8145,7 @@ public class Main extends Activity {
         if (crPill == null || crPillSt == null) return;
         int n = 0;
         for (int i = 0; i < crPillSt.getChildCount(); i++) if (crPillSt.getChildAt(i).getVisibility() == View.VISIBLE) n++;
-        float w = n == 0 && !crPillWx ? 0 : 16 + (crPillWx ? 84 : 0) + n * 36;
+        float w = 16 + (crPillWx ? 84 : 0) + n * 36 + v1PillExtra();
         if (w == crPillW) return;
         crPillW = w;
         ViewGroup.LayoutParams lp = crPill.getLayoutParams();
@@ -8147,24 +8160,32 @@ public class Main extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.setClipChildren(false);
         float b = vertical ? 48 : 44;
-        int[] ic = {Faro.I_PLUS, Faro.I_MINUS, Faro.I_LOCATE};
-        String[] nm = {"Acercar", "Alejar", "Centrar"};
-        for (int i = 0; i < 3; i++) {
+        int[] ic = {Faro.I_PLUS, Faro.I_MINUS, Faro.I_LOCATE, 0};
+        String[] nm = {"Acercar", "Alejar", "Centrar", "Ir a casa"};
+        for (int i = 0; i < 4; i++) {
             final int k = i;
             Cristal.Glass g = crGlass(b / 2);
-            Faro.Icon v = new Faro.Icon(this, ic[i], i == 2 ? RED : Cristal.text(LIGHT));
-            v.setStroke(2.2f);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (21 * s), (int) (21 * s));
+            View v;
+            if (i == 3) {   // StradaV1: «Ir a casa» debajo de centrar
+                v = new V1Icon(this, "nav_home", Cristal.text(LIGHT));
+                g.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { navigateSavedSlot("nav_home", "Casa"); } });
+                g.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View x) { toast("Cambia tu casa en Navegar → Casa (mantener pulsado)"); openNavSearch(); return true; } });
+            } else {
+                Faro.Icon fi = new Faro.Icon(this, ic[i], i == 2 ? RED : Cristal.text(LIGHT));
+                fi.setStroke(2.2f);
+                v = fi;
+            }
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) ((i == 3 ? 24 : 21) * s), (int) ((i == 3 ? 24 : 21) * s));
             lp.gravity = Gravity.CENTER;
             g.addView(v, lp);
             g.setContentDescription(I18n.t(nm[i]));
-            g.setOnClickListener(new View.OnClickListener() { public void onClick(View x) {
+            if (i < 3) g.setOnClickListener(new View.OnClickListener() { public void onClick(View x) {
                 if (liveMap == null) return;
                 if (k == 2) liveMap.autoZoom(); else liveMap.zoomBy(k == 0 ? 1 : -1);
             }});
             place(box, g, 0, i * (b + 10), b, b);
         }
-        place(board, box, 0, crCtlY, b, 3 * b + 20);
+        place(board, box, 0, crCtlY - b - 10, b, 4 * b + 30);
         if (liveMap == null) box.setVisibility(View.GONE);
         crCtl = box;
     }
@@ -8289,13 +8310,13 @@ public class Main extends Activity {
             ImageView lg = new ImageView(this);
             lg.setImageBitmap(asset("logo.png"));
             lg.setContentDescription("LH's Track");
-            place(g, lg, crRailW / 2 - 17, 12, 34, 34);
-            place(g, timeTv, 0, 52, crRailW, 22);
-            place(g, crAmTv, 0, 74, crRailW, 15);
+            place(g, lg, crRailW / 2 - 25, 9, 50, 50);
+            place(g, timeTv, 0, 64, crRailW, 22);
+            place(g, crAmTv, 0, 86, crRailW, 15);
             View line = new View(this);
             line.setBackgroundColor(Cristal.off(LIGHT));
-            place(g, line, crRailW / 2 - 13, 98, 26, 1);
-            a0 = 108; avail = crDockH - a0 - 2 * 56 - 16;
+            place(g, line, crRailW / 2 - 13, 108, 26, 1);
+            a0 = 116; avail = crDockH - a0 - 2 * 56 - 16;
         }
         float step = Math.min(vertical ? isz + 12 : isz + 24, avail / n);   // StradaV1: sitio para el nombre
         boolean roll = step < 44;
@@ -15832,7 +15853,7 @@ public class Main extends Activity {
         brand.setPadding((int) (8 * s), 0, 0, (int) (8 * s));
         ImageView logo = new ImageView(this);
         logo.setImageBitmap(asset("logo.png"));
-        brand.addView(logo, new LinearLayout.LayoutParams((int) (30 * s), (int) (30 * s)));
+        brand.addView(logo, new LinearLayout.LayoutParams((int) (42 * s), (int) (42 * s)));
         TextView bt = tv("LH's Track", 18, TEXT, true);
         bt.setPadding((int) (10 * s), 0, 0, 0);
         brand.addView(bt);
@@ -18398,7 +18419,7 @@ public class Main extends Activity {
         LinearLayout r = rowBase(c, "LH's Track", "La pantalla de mi Golf, a mi manera.");
         ImageView logo = new ImageView(this);
         logo.setImageBitmap(asset("logo.png"));
-        r.addView(logo, 0, new LinearLayout.LayoutParams((int) (56 * s), (int) (56 * s)));
+        r.addView(logo, 0, new LinearLayout.LayoutParams((int) (76 * s), (int) (76 * s)));
         ((LinearLayout.LayoutParams) r.getChildAt(1).getLayoutParams()).leftMargin = (int) (14 * s);
         row(c, "Versión", null, Updates.currentVersion(this), null);
         row(c, "Android de la pantalla", "Real: " + androidName(SDK) + " · ver qué funciona aquí", android.os.Build.VERSION.RELEASE + " (API " + SDK + ")", new Runnable() { public void run() { showCompat(); } });

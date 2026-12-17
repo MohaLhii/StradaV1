@@ -104,7 +104,7 @@ final class Welcome extends View {
         float gw = gDimP.measureText(greet);
         if (gw > W * 0.9f) gs *= W * 0.9f / gw;
         gDimP.setTextSize(gs); gLitP.setTextSize(gs); gFullP.setTextSize(gs);
-        L = 96 * u;
+        L = 132 * u;   // StradaV1: logo más grande
         // bloque centrado en la pantalla: logo, espacio, nombre y saludo (medidas desde la línea base del nombre)
         float gap = 38 * u;
         float top = ts * 0.74f + gap + L;           // del renglón del nombre hacia arriba
