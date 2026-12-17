@@ -65,7 +65,7 @@ android {
         debug {
             applicationIdSuffix '.debug'
             versionNameSuffix '-prueba'
-            manifestPlaceholders = [appLabel: 'StradaV1']
+            manifestPlaceholders = [appLabel: 'LH’s Track']
             if (ksPath) signingConfig signingConfigs.release
         }
     }

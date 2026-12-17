@@ -28,13 +28,13 @@ import java.util.Locale;
  * La app solo trae la llave pública: con el código baja su licencia una vez (o la lee de una USB) y la guarda.
  *
  * Licencia:   STRADAOS-LIC-1 / id=XXXXXXXX / temas=faro / fecha=AAAA-MM-DD / firma=base64
- * Se firma:   "STRADAOS-LIC-1|" + id + "|" + temas + "|" + fecha  (SHA256withRSA)
+ * Se firma:   "LH'S TRACK-LIC-1|" + id + "|" + temas + "|" + fecha  (SHA256withRSA)
  * Archivo:    l/<los 32 primeros hex de sha256("strd-lic|" + id + "|" + código)>.txt
  */
 final class Lic {
     private Lic() { }
 
-    static final String HEAD = "STRADAOS-LIC-1";
+    static final String HEAD = "LH'S TRACK-LIC-1";
     private static final String PUB = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqwazG5DcLSkf7nnyL6Jst4NvL5SBN8DWKCmvmX46NOO8Tmge50pUrbxqjxfdTPhMmIemZBCXCBGGmYSekGFYYQwifAYT6mXbbrD2yO99JzqkAK/T7KlIbx0w6Hg/7QOlA8QNGOs3EkSPkmGBNumr+m6V1Ya+OezwyX2RJDGIaj0LNTCKFYkFuC1iFXBa2AfNVCjoKRm0WAZ5nrizZi48MDNzw50lghh35b4vhfuo3VmkOeOLTgBrMm6BwQLAWoS3KyuDFnsgEGPOwyqkYzRZ4R2bzZP+Vdtze1AmhegI6x1mfehFgCQedBdC4ztS7yKWq2zmdJa5J9Ol/GwXT2AShwIDAQAB";
     private static final String ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";   // base32 de Crockford (sin I, L, O, U)
     private static final String[] URLS = {

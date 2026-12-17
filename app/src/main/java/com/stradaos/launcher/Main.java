@@ -382,7 +382,7 @@ public class Main extends Activity {
     /** El celular empezó a sonar por Bluetooth. */
     private void onPhoneStartedBt() {
         if (!btAutoOn()) return;
-        if (SystemClock.elapsedRealtime() - startedAt < 60000) { BtBridge.log("no se cambió: StradaOS acaba de arrancar"); return; }
+        if (SystemClock.elapsedRealtime() - startedAt < 60000) { BtBridge.log("no se cambió: LH's Track acaba de arrancar"); return; }
         String top = topPackage();
         if (top != null && (top.contains("btphone") || top.contains("dialer") || top.contains("incallui"))) { BtBridge.log("no se cambió: llamada en curso"); return; }
         if ("Android Auto".equals(curSource) && aaRunning()) { BtBridge.log("no se cambió: Android Auto tiene el sonido"); return; }
@@ -842,14 +842,14 @@ public class Main extends Activity {
                     // 2.35 r7: la ventana de «Nueva versión» con notas en español e inglés (sale la del idioma elegido)
                     Updates.Release r = new Updates.Release();
                     r.version = "9.9.9";
-                    r.notes = "# StradaOS 9.9.9\n\n- **Prueba.** Notas en español.\n\n[](#lang-en)\n# StradaOS 9.9.9 (English)\n\n- **Test.** Notes in English.\n\n---\n**Cómo instalar:** …";
+                    r.notes = "# LH's Track 9.9.9\n\n- **Prueba.** Notas en español.\n\n[](#lang-en)\n# LH's Track 9.9.9 (English)\n\n- **Test.** Notes in English.\n\n---\n**Cómo instalar:** …";
                     updateDialog(r);
                 }
                 // 2.41: la misma ventana con la marca «[](#sin-aviso)» en las notas: sin el aviso contra estafas
                 else if ("actualizacion-sin-aviso".equals(v)) {
                     Updates.Release r = new Updates.Release();
                     r.version = "9.9.9";
-                    r.notes = "# StradaOS 9.9.9\n\n- **Prueba.** Sin aviso.\n\n[](#sin-aviso)\n\n[](#lang-en)\n# StradaOS 9.9.9 (English)\n\n- **Test.** No notice.";
+                    r.notes = "# LH's Track 9.9.9\n\n- **Prueba.** Sin aviso.\n\n[](#sin-aviso)\n\n[](#lang-en)\n# LH's Track 9.9.9 (English)\n\n- **Test.** No notice.";
                     updateDialog(r);
                 }
                 else if ("obd-elegir".equals(v)) obdDialogs().pickAdapter();
@@ -934,7 +934,7 @@ public class Main extends Activity {
                     // (con coma: «|» lo corta la consola del equipo)
                     String[] a = v.substring(7).split(",");
                     NowPlaying.Track t = new NowPlaying.Track();
-                    t.origin = "rcc"; t.title = a[0].replace('_', ' '); t.artist = "StradaOS"; t.source = "Android Auto";
+                    t.origin = "rcc"; t.title = a[0].replace('_', ' '); t.artist = "LH's Track"; t.source = "Android Auto";
                     t.durationMs = a.length > 1 ? Long.parseLong(a[1]) * 1000 : -1; t.playing = true;
                     showTrack(t);
                 }
@@ -968,8 +968,8 @@ public class Main extends Activity {
                     long ps = Long.parseLong(a[1]), ds = Long.parseLong(a[2]);
                     String prog = String.format(Locale.US, "%02d:%02d / %02d:%02d", ps / 60, ps % 60, ds / 60, ds % 60);
                     java.util.List<String> tx = new java.util.ArrayList<String>();
-                    tx.add(a[0].replace('_', ' ')); tx.add("StradaOS"); tx.add(prog);
-                    NotifArt.lastTitle = tx.get(0); NotifArt.lastArtist = "StradaOS";
+                    tx.add(a[0].replace('_', ' ')); tx.add("LH's Track"); tx.add(prog);
+                    NotifArt.lastTitle = tx.get(0); NotifArt.lastArtist = "LH's Track";
                     NotifArt.lastPosMs = ps * 1000; NotifArt.lastDurMs = ds * 1000; NotifArt.lastPlaying = Boolean.TRUE;
                     NotifArt.lastTexts = tx; NotifArt.lastAt = SystemClock.elapsedRealtime();
                     applyAaNotif(curArt, tx);
@@ -977,7 +977,7 @@ public class Main extends Activity {
                 else if ("pista-demo".equals(v) || v.startsWith("pista-demo:")) {
                     // canción de ejemplo con duración y posición, para ver la línea de tiempo en las capturas
                     // («pista-demo:Night_Drive» cambia el título; «_» = espacio)
-                    curTitle = v.length() > 11 ? v.substring(11).replace('_', ' ') : "Canción de prueba"; curArtist = "StradaOS"; curSource = "Bluetooth";
+                    curTitle = v.length() > 11 ? v.substring(11).replace('_', ' ') : "Canción de prueba"; curArtist = "LH's Track"; curSource = "Bluetooth";
                     durMs = 215000; posBaseMs = 68000; posBaseAt = SystemClock.elapsedRealtime(); posKnown = true; playingState = false;
                     // carátula de ejemplo (degradado con una nota), sin portadas reales
                     int az = 400;
@@ -2633,7 +2633,7 @@ public class Main extends Activity {
     private void oilSetup() {
         new TB(this, dlg())
             .setTitle("Recordatorio de cambio de aceite")
-            .setMessage("StradaOS no puede leer el kilometraje del tablero del carro. Escríbelo una vez y StradaOS le irá sumando lo que recorras con el GPS, para avisarte cuando toque el cambio.\n\nDe vez en cuando puedes corregirlo con el valor real del tablero.")
+            .setMessage("LH's Track no puede leer el kilometraje del tablero del carro. Escríbelo una vez y LH's Track le irá sumando lo que recorras con el GPS, para avisarte cuando toque el cambio.\n\nDe vez en cuando puedes corregirlo con el valor real del tablero.")
             .setPositiveButton("Empezar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 askOilUnit(new Runnable() { public void run() {
                     askOdo(new Runnable() { public void run() {
@@ -3090,7 +3090,7 @@ public class Main extends Activity {
                 if (!prefs.contains("odo_base_km")) {
                     new TB(Main.this, dlg())
                         .setTitle("Kilometraje del tablero")
-                        .setMessage("StradaOS no puede leer el kilometraje del carro. Escríbelo una vez y StradaOS le suma lo que recorras con el GPS.")
+                        .setMessage("LH's Track no puede leer el kilometraje del carro. Escríbelo una vez y LH's Track le suma lo que recorras con el GPS.")
                         .setPositiveButton("Escribirlo", new DialogInterface.OnClickListener() { public void onClick(DialogInterface dd, int ww) {
                             askOilUnit(new Runnable() { public void run() { askOdo(askKm); } });
                         }})
@@ -4135,7 +4135,7 @@ public class Main extends Activity {
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     toast("Permisos → Ubicación → Permitir");
-                } catch (Throwable e) { toast("Activa la ubicación para StradaOS en los ajustes de la pantalla"); }
+                } catch (Throwable e) { toast("Activa la ubicación para LH's Track en los ajustes de la pantalla"); }
             }
             prefs.edit().putBoolean("loc_asked", true).apply();
         } else if (st == 2) {
@@ -4160,7 +4160,7 @@ public class Main extends Activity {
         String head = "Permiso de ubicación: " + (st == 1 ? "NO (toca el letrero del mapa)" : "sí")
             + "\nGPS del equipo: " + (!hasGps ? "no encontrado" : gpsOn ? "encendido" : "apagado")
             + " · ubicación por red: " + (netOn ? "encendida" : "apagada")
-            + "\nÚltima señal: " + (ago < 0 ? "ninguna desde que abrió StradaOS" : ago < 120 ? "hace " + ago + " s" : "hace " + (ago / 60) + " min")
+            + "\nÚltima señal: " + (ago < 0 ? "ninguna desde que abrió LH's Track" : ago < 120 ? "hace " + ago + " s" : "hace " + (ago / 60) + " min")
             + (gpsStartAt > 0 ? "\nBuscando desde hace " + ((SystemClock.elapsedRealtime() - gpsStartAt) / 60000) + " min" : "")
             + (hasGps ? "\n" + Sats.line() : "");
         return I18n.lines(head + "\n\n" + (liveMap != null ? liveMap.diag() : "Mapa en vivo apagado"));
@@ -6039,7 +6039,7 @@ public class Main extends Activity {
             li.setScaleType(ImageView.ScaleType.FIT_CENTER);
             logo.addView(li, new LinearLayout.LayoutParams((int) (22 * s), (int) (22 * s)));
             TextView lt = tv("", 15, TEXT, true);
-            lt.setText("StradaOS");
+            lt.setText("LH's Track");
             lt.setPadding((int) (8 * s), 0, 0, 0);
             logo.addView(lt);
             place(board, logo, x + w / 2 - 80, y, 160, cdTopH);
@@ -6924,7 +6924,7 @@ public class Main extends Activity {
         android.util.Log.i("StradaVentana", "aviso: hay que cerrarla en Recientes (tareas " + MapWin.tasks(this, winLast) + ")");
         if (winTold) return;
         winTold = true;
-        Toast.makeText(this, I18n.t("Para poder moverla y esconderla, cierra la app del mapa en Recientes y ábrela otra vez desde StradaOS"), Toast.LENGTH_LONG).show();
+        Toast.makeText(this, I18n.t("Para poder moverla y esconderla, cierra la app del mapa en Recientes y ábrela otra vez desde LH's Track"), Toast.LENGTH_LONG).show();
     }
 
     /** Se deja de ver la app, sin cerrarla. */
@@ -6996,7 +6996,7 @@ public class Main extends Activity {
         if ((e.getFlags() & MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) == 0) return;
         if (winHow == 2) return;   // la puntica que Android deja a la vista en la esquina
         boolean f = winFloats();
-        Guard.log("Ventana del mapa: sigue encima después de esconderla (" + (f ? "a pantalla completa" : "StradaOS al frente") + ")");
+        Guard.log("Ventana del mapa: sigue encima después de esconderla (" + (f ? "a pantalla completa" : "LH's Track al frente") + ")");
         android.util.Log.i("StradaVentana", "sigue encima");
         winStillAt = winHiddenAt = SystemClock.elapsedRealtime();
         if (++winStills > 3) { if (!MapWin.known(this, winLast)) winTell(); return; }   // no hay forma, o lo que tapa es otra cosa (un globo de chat, una llamada)
@@ -7075,7 +7075,7 @@ public class Main extends Activity {
                 h.postDelayed(new Runnable() { public void run() { if (!winStarted && winSent != null) MapWin.move(Main.this, p, winSent, winForm()); } }, 400);
             } else {
                 winWant = false;
-                toast("La app se abrió a pantalla completa. Ciérrala en Recientes y vuelve a intentarlo desde StradaOS");
+                toast("La app se abrió a pantalla completa. Ciérrala en Recientes y vuelve a intentarlo desde LH's Track");
             }
         }
     }
@@ -7219,7 +7219,7 @@ public class Main extends Activity {
             iv.setLayoutParams(lp);
             if (on) { iv.setImageBitmap(asset("ic/map.png")); iv.setColorFilter(RED); }
             else { iv.clearColorFilter(); iv.setImageDrawable(winIcon()); }
-            winBtn.setContentDescription(on ? I18n.t("Mapa de StradaOS") : winLabel());
+            winBtn.setContentDescription(on ? I18n.t("Mapa de LH's Track") : winLabel());
         }
         winBtnPlace(!fresh);
         winBtnSoon();
@@ -7412,7 +7412,7 @@ public class Main extends Activity {
     private void winPick() {
         final String[] pk = {"", "com.waze", "com.google.android.apps.maps", null};
         final List<String> names = new ArrayList<String>(), vals = new ArrayList<String>();
-        names.add(I18n.t("Mapa de StradaOS")); vals.add("");
+        names.add(I18n.t("Mapa de LH's Track")); vals.add("");
         if (installed(pk[1])) { names.add("Waze"); vals.add(pk[1]); }
         if (installed(pk[2])) { names.add("Google Maps"); vals.add(pk[2]); }
         String cur = winPkg();
@@ -7452,7 +7452,7 @@ public class Main extends Activity {
     private void winHelp() {
         new TB(this, dlg())
             .setTitle("Falta encender las ventanas libres")
-            .setMessage("Para ver otra app en el lugar del mapa, Android tiene que permitir ventanas libres. Se enciende una sola vez:\n\n1. En los ajustes de la pantalla → Acerca de, toca 7 veces «Número de compilación».\n2. Vuelve y entra a «Opciones de desarrollador».\n3. Enciende «Habilitar ventanas de forma libre» (o «Ventanas flotantes»).\n4. Apaga y enciende la pantalla.\n\nAlgunas pantallas no traen esa opción: ahí se queda el mapa de StradaOS.")
+            .setMessage("Para ver otra app en el lugar del mapa, Android tiene que permitir ventanas libres. Se enciende una sola vez:\n\n1. En los ajustes de la pantalla → Acerca de, toca 7 veces «Número de compilación».\n2. Vuelve y entra a «Opciones de desarrollador».\n3. Enciende «Habilitar ventanas de forma libre» (o «Ventanas flotantes»).\n4. Apaga y enciende la pantalla.\n\nAlgunas pantallas no traen esa opción: ahí se queda el mapa de LH's Track.")
             .setPositiveButton("Opciones de desarrollador", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 try { startActivity(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
                 catch (Throwable e) { openSystemSettings(); }
@@ -7472,7 +7472,7 @@ public class Main extends Activity {
         if (!(premium && Prem.cristal())) return;
         LinearLayout c = section(body, "Mapa del inicio");
         String p = winPkg();
-        row(c, "Qué mapa se ve", "El de StradaOS o una app como Waze o Google Maps, que se abre sola al encender", p == null ? I18n.t("Mapa de StradaOS") : winLabel(),
+        row(c, "Qué mapa se ve", "El de LH's Track o una app como Waze o Google Maps, que se abre sola al encender", p == null ? I18n.t("Mapa de LH's Track") : winLabel(),
             new Runnable() { public void run() { winPick(); } });
         if (!MapWin.possible()) { dimLast(c, I18n.t("Para poner otra app hace falta Android 9 o más nuevo")); return; }
         if (p == null) return;
@@ -8835,7 +8835,7 @@ public class Main extends Activity {
                 public void onClick(DialogInterface d, int w) {
                     if (w == 1) { prefs.edit().remove("cr_app_" + i).apply(); crRenderApps(); return; }
                     List<String[]> extra = new ArrayList<String[]>();
-                    extra.add(new String[]{"fns", "★  Funciones de StradaOS (Música, Navegación, Android Auto…)", "apps"});
+                    extra.add(new String[]{"fns", "★  Funciones de LH's Track (Música, Navegación, Android Auto…)", "apps"});
                     pickApp("Acceso directo", extra, null, true, new TargetCb() { public void on(String target) {
                         if (!"fns".equals(target)) { save.on(target); return; }
                         List<String[]> fns = new ArrayList<String[]>();
@@ -11601,9 +11601,9 @@ public class Main extends Activity {
 
     /** Temas premium (2.42): en cuadrícula, 2 por fila (3 con la vista vertical, que es alta), una miniatura por tema. */
     private void premiumGallery(LinearLayout body, boolean portrait) {
-        TextView note = tv(Canal.PLAY ? "Aurora y Cobalto son gratis. Los demás se compran una sola vez en Google Play. Todas las funciones de StradaOS siguen siendo gratis."
-            : Prem.bundle() ? "Aurora y Cobalto son gratis. Los demás se desbloquean con una donación de 5 USD, o 8 USD por dos temas. Todas las funciones de StradaOS siguen siendo gratis."
-            : "Aurora y Cobalto son gratis. Los demás se desbloquean con una donación. Todas las funciones de StradaOS siguen siendo gratis.", 12, MUTED, false);
+        TextView note = tv(Canal.PLAY ? "Aurora y Cobalto son gratis. Los demás se compran una sola vez en Google Play. Todas las funciones de LH's Track siguen siendo gratis."
+            : Prem.bundle() ? "Aurora y Cobalto son gratis. Los demás se desbloquean con una donación de 5 USD, o 8 USD por dos temas. Todas las funciones de LH's Track siguen siendo gratis."
+            : "Aurora y Cobalto son gratis. Los demás se desbloquean con una donación. Todas las funciones de LH's Track siguen siendo gratis.", 12, MUTED, false);
         multiLine(note);
         note.setPadding((int) (6 * s), 0, (int) (6 * s), (int) (10 * s));
         body.addView(note);
@@ -11884,7 +11884,7 @@ public class Main extends Activity {
             .replace("{}", Prem.name(id));
         new TB(this, dlg()).raw()
             .setTitle(I18n.t("Desbloquear {}").replace("{}", Prem.name(id)))
-            .setMessage(msg + "\n\n" + I18n.t("Todas las funciones de StradaOS siguen siendo gratis."))
+            .setMessage(msg + "\n\n" + I18n.t("Todas las funciones de LH's Track siguen siendo gratis."))
             .setPositiveButton(known ? I18n.t("Comprar · {}").replace("{}", price) : I18n.t("Comprar"), new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { playBuy(id); } })
             .setNeutralButton(I18n.t("Restaurar compras"), new DialogInterface.OnClickListener() {
@@ -11916,7 +11916,7 @@ public class Main extends Activity {
         if (settingsView != null && settingsCat == C_STYLE) showSettings(C_STYLE);
         new TB(this, dlg()).raw()
             .setTitle(I18n.t("¡Listo!"))
-            .setMessage(I18n.t("{} es tuyo. Gracias por apoyar StradaOS.").replace("{}", Prem.name(id)))
+            .setMessage(I18n.t("{} es tuyo. Gracias por apoyar LH's Track.").replace("{}", Prem.name(id)))
             .setPositiveButton(I18n.t("Aplicar ahora"), new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { applyPremium(id); } })
             .setNegativeButton(I18n.t("Después"), null)
@@ -12026,7 +12026,7 @@ public class Main extends Activity {
         if (settingsView != null && settingsCat == C_STYLE) showSettings(C_STYLE);
         new TB(this, dlg())
             .setTitle("¡Listo!")
-            .setMessage(I18n.t("{} quedó desbloqueado en esta pantalla. Gracias por apoyar StradaOS.").replace("{}", Prem.known(th) ? Prem.name(th) : th))
+            .setMessage(I18n.t("{} quedó desbloqueado en esta pantalla. Gracias por apoyar LH's Track.").replace("{}", Prem.known(th) ? Prem.name(th) : th))
             .setPositiveButton("Aplicar ahora", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { if (Prem.known(th)) applyPremium(th); } })
             .setNegativeButton("Después", null)
@@ -12060,10 +12060,10 @@ public class Main extends Activity {
         int pad = (int) (20 * s);
         box.setPadding(pad, (int) (12 * s), pad, 0);
         String[] lines = {
-            I18n.t("Mira un anuncio corto en tu celular y prueba {} gratis durante {1} minutos en esta pantalla. Así apoyas a StradaOS sin pagar.")
+            I18n.t("Mira un anuncio corto en tu celular y prueba {} gratis durante {1} minutos en esta pantalla. Así apoyas a LH's Track sin pagar.")
                 .replace("{1}", String.valueOf(min)).replace("{}", Prem.name(id)),
-            I18n.t("Solo hay anuncio cuando tú lo pides: StradaOS nunca muestra anuncios en la pantalla principal."),
-            I18n.t("El anuncio lo pone Google en tu celular. StradaOS no recibe tus datos."),
+            I18n.t("Solo hay anuncio cuando tú lo pides: LH's Track nunca muestra anuncios en la pantalla principal."),
+            I18n.t("El anuncio lo pone Google en tu celular. LH's Track no recibe tus datos."),
             I18n.t("Puedes probar cada tema 1 vez al día. Los minutos solo cuentan con la pantalla encendida.")};
         for (int i = 0; i < lines.length; i++) {
             TextView t = tv("", i == 0 ? 15 : 13, i == 0 ? TEXT : SOFT, false);
@@ -12429,7 +12429,7 @@ public class Main extends Activity {
             dockChanged(after);
         }};
         final List<String[]> extra = new ArrayList<String[]>();
-        extra.add(new String[]{"fns", "★  Funciones de StradaOS (Música, Navegación, Android Auto…)", "apps"});
+        extra.add(new String[]{"fns", "★  Funciones de LH's Track (Música, Navegación, Android Auto…)", "apps"});
         pickApp("¿Qué abre el botón " + (i + 1) + "?", extra, null, true, new TargetCb() { public void on(String target) {
             if (!"fns".equals(target)) { save.on(target); return; }
             List<String[]> fns = new ArrayList<String[]>();
@@ -12546,7 +12546,7 @@ public class Main extends Activity {
     private void askNotifAccess() {
         new TB(this, dlg())
             .setTitle("Ver la canción de tus apps")
-            .setMessage("Para mostrar la canción, el artista y la carátula de Spotify, YouTube Music y otras apps, StradaOS necesita «Acceso a notificaciones». Solo lo usa para leer lo que suena: no guarda ni envía nada.")
+            .setMessage("Para mostrar la canción, el artista y la carátula de Spotify, YouTube Music y otras apps, LH's Track necesita «Acceso a notificaciones». Solo lo usa para leer lo que suena: no guarda ni envía nada.")
             .setPositiveButton("Activar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
                 catch (Throwable e) { notifAccessAdb(); }
@@ -13269,7 +13269,7 @@ public class Main extends Activity {
     private String autoLabel(String key, String[] pkgs, String none) {
         String c = prefs.getString(key, null);
         if ("nav_app".equals(key) && "internal".equals(c)) {
-            return I18n.t("En el mapa de StradaOS");
+            return I18n.t("En el mapa de LH's Track");
         }
         if (c != null) return labelOf(c);
         String p = firstInstalled(pkgs);
@@ -14157,7 +14157,7 @@ public class Main extends Activity {
                 + "\nCarátula: " + (curArt != null ? curArt.getWidth() + "x" + curArt.getHeight() : "no")
                 + "\nCarátula de internet: " + (prefs.getBoolean("cover_online", false) ? CoverFetch.lastInfo
                     + (coverArt != null ? " · en pantalla " + coverArt.getWidth() + "x" + coverArt.getHeight() : "") : "apagada")
-                + "\nTiempo en StradaOS: " + (currentPos() / 1000) + "/" + (durMs / 1000) + " s · " + posSrc
+                + "\nTiempo en LH's Track: " + (currentPos() / 1000) + "/" + (durMs / 1000) + " s · " + posSrc
                 + "\nÚltimo tiempo por Bluetooth: " + (btPosMs < 0 ? "ninguno"
                     : (btPosMs / 1000) + " s, hace " + ((SystemClock.elapsedRealtime() - btPosAt) / 1000) + " s")
                 + "\n\nLector de notificaciones (accesibilidad): " + (NotifArt.running ? "ACTIVO" : "apagado")
@@ -14169,7 +14169,7 @@ public class Main extends Activity {
                     + (NotifArt.lastPlaying == null ? "estado ?" : NotifArt.lastPlaying ? "sonando" : "en pausa"))
                 + "\nOpen Headunit corriendo: " + (processRunning(PKG_HUR) ? "sí" : "no")
                 + " · celular por USB en modo Android Auto: " + (aaUsbState() == 1 ? "sí" : aaUsbState() == 0 ? "no" : "no se sabe")
-                + "\nAndroid Auto conectado (para StradaOS): " + (aaRunning() ? "sí" : "no")
+                + "\nAndroid Auto conectado (para LH's Track): " + (aaRunning() ? "sí" : "no")
                 + "\nApps de Android Auto / CarPlay con notificación: " + Projection.describe(Projection.any)
                 + " · multimedia: " + Projection.describe(Projection.media)
                 + "\n▶ sin nada sonando abre tu app de música: " + (projectionActive() ? "no (Android Auto / CarPlay conectado)" : "sí")
@@ -14326,8 +14326,8 @@ public class Main extends Activity {
 
     /** «Mostrar sobre otras apps» para abrirse solo al encender (Android 10+, versión de GitHub). */
     private void askOverlay() {
-        new TB(this, dlg()).setTitle("Abrir StradaOS al encender")
-            .setMessage("Desde Android 10, una app solo puede abrirse sola al encender si tiene el permiso «Mostrar sobre otras apps». StradaOS lo usa únicamente para eso.\n\nEn la ventana que se abre, busca StradaOS y actívalo.")
+        new TB(this, dlg()).setTitle("Abrir LH's Track al encender")
+            .setMessage("Desde Android 10, una app solo puede abrirse sola al encender si tiene el permiso «Mostrar sobre otras apps». LH's Track lo usa únicamente para eso.\n\nEn la ventana que se abre, busca LH's Track y actívalo.")
             .setPositiveButton("Abrir el ajuste", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 try {
                     startActivity(new Intent("android.settings.action.MANAGE_OVERLAY_PERMISSION", Uri.parse("package:" + getPackageName()))
@@ -14343,8 +14343,8 @@ public class Main extends Activity {
 
     /** La vuelta a StradaOS usa el servicio de Accesibilidad de StradaOS (el mismo de la carátula de Open Headunit). */
     private void askGuardAccess() {
-        new TB(this, dlg()).setTitle("Volver a StradaOS al tocar Inicio")
-            .setMessage("Algunas pantallas abren su menú de fábrica al encender o al tocar Inicio aunque StradaOS sea el launcher. Con esto, StradaOS vuelve solo cuando aparece ese menú.\n\nPara verlo, Android pide activar la Accesibilidad de StradaOS («Carátula de Android Auto»). No lee lo que escribes ni guarda ni envía nada. Para entrar al menú de fábrica: Ajustes → Sistema → Abrir el launcher de fábrica.")
+        new TB(this, dlg()).setTitle("Volver a LH's Track al tocar Inicio")
+            .setMessage("Algunas pantallas abren su menú de fábrica al encender o al tocar Inicio aunque LH's Track sea el launcher. Con esto, LH's Track vuelve solo cuando aparece ese menú.\n\nPara verlo, Android pide activar la Accesibilidad de LH's Track («Carátula de Android Auto»). No lee lo que escribes ni guarda ni envía nada. Para entrar al menú de fábrica: Ajustes → Sistema → Abrir el launcher de fábrica.")
             .setPositiveButton("Abrir Accesibilidad", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { openAccessibility(); } })
             .setNegativeButton("Ahora no", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { showSettings(settingsCat); } })
             .show();
@@ -14353,7 +14353,7 @@ public class Main extends Activity {
     private void openAccessibility() {
         try {
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            toast("Activa «Carátula de Android Auto» (StradaOS)");
+            toast("Activa «Carátula de Android Auto» (LH's Track)");
         } catch (Throwable e) {
             toast("No se pudo abrir Accesibilidad");
         }
@@ -14583,7 +14583,7 @@ public class Main extends Activity {
                 public void onClick(DialogInterface d, int w) {
                     prefs.edit().putString(key, et.getText().toString().trim()).apply();
                     if ("city_manual".equals(key)) refreshWeatherNow();
-                    if ("map_url".equals(key)) toast("Se aplicará al reiniciar StradaOS");
+                    if ("map_url".equals(key)) toast("Se aplicará al reiniciar LH's Track");
                     if ("tomtom_key".equals(key) || "traffic_url".equals(key)) {
                         if ("tomtom_key".equals(key) && et.getText().toString().trim().length() > 0) {
                             prefs.edit().putBoolean("map_traffic", true).apply();
@@ -14605,7 +14605,7 @@ public class Main extends Activity {
 
     // ───────────────────────── universal: asistente, color, foto, CarPlay ─────────────────────────
 
-    static final String[] ACCENT_NAMES = {"StradaOS", "Rojo", "Naranja", "Amarillo", "Verde", "Turquesa", "Azul", "Morado", "Rosa", "Plata"};
+    static final String[] ACCENT_NAMES = {"LH's Track", "Rojo", "Naranja", "Amarillo", "Verde", "Turquesa", "Azul", "Morado", "Rosa", "Plata"};
     static final int[] ACCENT_COLORS = {0xFFFE3211, 0xFFE3262F, 0xFFFF7A1A, 0xFFF5B800, 0xFF2DBE6C, 0xFF14B8B0, 0xFF2F7CF6, 0xFF8E5CF7, 0xFFE8457C, 0xFF9AA3AF};
     static final String[] CARPLAY_PKGS = {"com.zjinnova.zlink", "com.zjinnova.zlink5", "com.autokit", "cn.manstep.phonemirrorBox",
             "cn.manstep.phonemirrorBox.nomap", "com.suding.speedplay", "com.tlink.carplay", "com.syu.carlink", "com.carlinkit.autokit"};
@@ -14664,7 +14664,7 @@ public class Main extends Activity {
 
     private void wizardWelcome() {
         new TB(this, dlg())
-            .setTitle("Bienvenido a StradaOS")
+            .setTitle("Bienvenido a LH's Track")
             .setMessage("Vamos a dejar el launcher a tu gusto: tu nombre, tu vehículo, el color y la foto. Toma menos de un minuto y lo puedes cambiar después en el engranaje ⚙.")
             .setPositiveButton("Empezar", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
@@ -15756,7 +15756,7 @@ public class Main extends Activity {
     // 2.42 (Bloque 28): en tres grupos: Pantalla · Tu carro · StradaOS
     static final int[] CAT_ORDER = {0, C_STYLE, C_LOOK, C_HOME, C_DOCK, C_VEHICLE, C_MAINT, C_MAP, C_MUSIC, C_CONN, C_SYS, C_ABOUT};
     /** Título del grupo que empieza en esta categoría (barra lateral de Ajustes), o null. */
-    static String catGroup(int c) { return c == C_STYLE ? "Pantalla" : c == C_VEHICLE ? "Tu carro" : c == C_SYS ? "StradaOS" : null; }
+    static String catGroup(int c) { return c == C_STYLE ? "Pantalla" : c == C_VEHICLE ? "Tu carro" : c == C_SYS ? "LH's Track" : null; }
 
     private android.widget.ScrollView settingsScroll;
     private int settingsScrollCat = -1;
@@ -15824,7 +15824,7 @@ public class Main extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageBitmap(asset("logo.png"));
         brand.addView(logo, new LinearLayout.LayoutParams((int) (30 * s), (int) (30 * s)));
-        TextView bt = tv("StradaOS", 18, TEXT, true);
+        TextView bt = tv("LH's Track", 18, TEXT, true);
         bt.setPadding((int) (10 * s), 0, 0, 0);
         brand.addView(bt);
         side.addView(brand);
@@ -15835,7 +15835,7 @@ public class Main extends Activity {
             String grp = catGroup(i);
             if (grp != null) {
                 TextView gt = tv("", 10.5f, MUTED, true);
-                gt.setText("StradaOS".equals(grp) ? "STRADAOS" : I18n.t(grp).toUpperCase(I18n.loc));
+                gt.setText("LH's Track".equals(grp) ? "LH'S TRACK" : I18n.t(grp).toUpperCase(I18n.loc));
                 gt.setPadding((int) (12 * s), (int) (6 * s), 0, (int) (3 * s));
                 side.addView(gt);
             }
@@ -16492,7 +16492,7 @@ public class Main extends Activity {
             rowIc(k, "speed", "Kilometraje actual", "Estimado con el GPS. Corrígelo con el del tablero cuando quieras", "≈ " + fmtDist(odoKm()),
                 new Runnable() { public void run() { askOdo(null); } });
         else
-            rowIc(k, "speed", "Kilometraje del tablero", "Escríbelo una vez y StradaOS le suma lo que recorras con el GPS", I18n.t("Configurar"),
+            rowIc(k, "speed", "Kilometraje del tablero", "Escríbelo una vez y LH's Track le suma lo que recorras con el GPS", I18n.t("Configurar"),
                 new Runnable() { public void run() { askOilUnit(new Runnable() { public void run() { askOdo(null); } }); } });
         LinearLayout o = section(body, "Cambio de aceite");
         toggle(o, "Recordatorio de cambio de aceite", "Avisa cuando toca el cambio", oilOn(), new IntCb() { public void on(int i) {
@@ -16658,7 +16658,7 @@ public class Main extends Activity {
     private void secIcons(LinearLayout body) {
         LinearLayout ic = section(body, "Íconos");
         boolean appStyle = "apps".equals(prefs.getString("dock_style", "circle"));
-        segmented(ic, "Íconos de la barra", "Apps: el ícono de la app que abre cada botón (radio, cámara…)", new String[]{"StradaOS", "Apps"}, appStyle ? 1 : 0, new IntCb() { public void on(int i) {
+        segmented(ic, "Íconos de la barra", "Apps: el ícono de la app que abre cada botón (radio, cámara…)", new String[]{"LH's Track", "Apps"}, appStyle ? 1 : 0, new IntCb() { public void on(int i) {
             prefs.edit().putString("dock_style", i == 1 ? "apps" : "circle").apply(); rebuild(); showSettings(settingsCat);
         }});
         final List<String[]> packs = IconPack.installed(this);
@@ -17415,7 +17415,7 @@ public class Main extends Activity {
         boolean ours = !doc && f.getParentFile() != null && f.getParentFile().equals(dir);
         String title = LiveMapView.fileMap != null ? LiveMapView.fileMap.name : doc ? Store.name(Uri.parse(mf)) : f.getName();
         android.app.AlertDialog.Builder b = new TB(this, dlg()).setTitle(title)
-            .setMessage(ours ? "Este mapa lo descargó StradaOS. Puedes dejar de usarlo o borrarlo para liberar espacio." : "Puedes dejar de usar este mapa (el archivo no se borra).")
+            .setMessage(ours ? "Este mapa lo descargó LH's Track. Puedes dejar de usarlo o borrarlo para liberar espacio." : "Puedes dejar de usar este mapa (el archivo no se borra).")
             .setPositiveButton("Dejar de usarlo", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 prefs.edit().remove("map_file").apply();
                 LiveMapView.loadFile(Main.this);
@@ -17662,7 +17662,7 @@ public class Main extends Activity {
             .setItems(names, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 final DocFile t = trees.get(w);
                 new TB(Main.this, dlg()).setTitle(t.getName())
-                    .setMessage("StradaOS dejará de ver los videos de esta carpeta. Los videos no se borran.")
+                    .setMessage("LH's Track dejará de ver los videos de esta carpeta. Los videos no se borran.")
                     .setPositiveButton("Quitar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d2, int w2) {
                         String key = DocFile.key(t.tree);
                         Store.release(t.tree);
@@ -17776,7 +17776,7 @@ public class Main extends Activity {
                 toast("Carátulas borradas");
             }});
         row(c, "Diagnóstico del reproductor", "Fuente activa, lector de notificaciones y Bluetooth", null, new Runnable() { public void run() { showPlayerDiag(); } });
-        row(c, "Exportar la app de Bluetooth de fábrica", "Si la música Bluetooth no aparece en el inicio: guarda esa app en un archivo .zip (en la pantalla o en una USB) para enviarlo y que StradaOS aprenda a leerla. Sin ADB",
+        row(c, "Exportar la app de Bluetooth de fábrica", "Si la música Bluetooth no aparece en el inicio: guarda esa app en un archivo .zip (en la pantalla o en una USB) para enviarlo y que LH's Track aprenda a leerla. Sin ADB",
             null, new Runnable() { public void run() { btExport(); } });
         LinearLayout b = section(body, "Audio Bluetooth");
         row(b, "¿La música Bluetooth se corta o no aparece?", "Qué hacer en cada caso", null, new Runnable() { public void run() { btHelp(); } });
@@ -17785,7 +17785,7 @@ public class Main extends Activity {
                 prefs.edit().putBoolean("aa_off_bt", i == 1).apply(); showSettings(settingsCat);
             }});
         if (clwBt) {
-            row(b, "Escuchar el Bluetooth", "En esta pantalla, toca ▶ en el inicio: StradaOS pasa el sonido a Bluetooth (por ejemplo, si venías de la radio)", null, null);
+            row(b, "Escuchar el Bluetooth", "En esta pantalla, toca ▶ en el inicio: LH's Track pasa el sonido a Bluetooth (por ejemplo, si venías de la radio)", null, null);
             toggle(b, "Pasar a Bluetooth al dar play en el celular (en prueba)", "Abre un instante «Audio Bluetooth» y vuelve. En algunas pantallas no detecta el play del celular",
                 prefs.getBoolean("bt_auto3", false), new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("bt_auto3", i == 1).apply(); showSettings(settingsCat);
@@ -17843,12 +17843,12 @@ public class Main extends Activity {
         }});
         LinearLayout hm = section(body, "Al encender");
         final boolean def = isDefaultHome();
-        row(hm, "Launcher predeterminado", "La que aparece al encender y al tocar Inicio", def ? "StradaOS ✓" : "Otra · toca para cambiar", new Runnable() { public void run() {
+        row(hm, "Launcher predeterminado", "La que aparece al encender y al tocar Inicio", def ? "LH's Track ✓" : "Otra · toca para cambiar", new Runnable() { public void run() {
             if (isDefaultHome()) homeHelp(); else makeDefaultHome();
         }});
         // 2.47 (Keishan_k, A18 con Android 13): desde Android 10, abrirse solo necesita «Mostrar sobre otras apps»
         final boolean needOverlay = !Canal.PLAY && SDK >= 29 && !Modern.canOverlay(this);
-        toggle(hm, "Abrir StradaOS al encender", !Canal.PLAY && SDK >= 29
+        toggle(hm, "Abrir LH's Track al encender", !Canal.PLAY && SDK >= 29
                 ? (prefs.getBoolean("boot_open", false) && needOverlay ? "Falta el permiso «Mostrar sobre otras apps»: toca para darlo"
                     : "Para pantallas que siempre arrancan en su menú de fábrica. En Android 10 o más pide «Mostrar sobre otras apps»")
                 : SDK >= 29 ? "Para pantallas que siempre arrancan en su menú de fábrica (Android 4 a 9)"
@@ -17859,9 +17859,9 @@ public class Main extends Activity {
             }});
         if (!Canal.PLAY) {
             final boolean gOn = prefs.getBoolean("home_guard", false);
-            toggle(hm, "Volver a StradaOS al tocar Inicio", gOn && !NotifArt.running
-                    ? "Falta activar la Accesibilidad de StradaOS: toca para abrirla"
-                    : "Para pantallas que vuelven a su menú de fábrica aunque StradaOS sea el launcher. Usa la Accesibilidad de StradaOS",
+            toggle(hm, "Volver a LH's Track al tocar Inicio", gOn && !NotifArt.running
+                    ? "Falta activar la Accesibilidad de LH's Track: toca para abrirla"
+                    : "Para pantallas que vuelven a su menú de fábrica aunque LH's Track sea el launcher. Usa la Accesibilidad de LH's Track",
                 gOn, new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("home_guard", i == 1).apply();
                     NotifArt.refresh();
@@ -17870,7 +17870,7 @@ public class Main extends Activity {
         }
         // 2.21 (rvilonen-spec, #15): abrir una app al encender (la radio, para que empiece a sonar) y volver al inicio
         String bootApp = prefs.getString("boot_app", "");
-        row(hm, "Abrir una app al encender", "StradaOS la abre un momento al arrancar (por ejemplo la radio, para que empiece a sonar) y vuelve al inicio",
+        row(hm, "Abrir una app al encender", "LH's Track la abre un momento al arrancar (por ejemplo la radio, para que empiece a sonar) y vuelve al inicio",
             bootApp.length() > 0 ? labelOf(bootApp) : I18n.t("Ninguna"), new Runnable() { public void run() {
                 List<String[]> extra = new ArrayList<String[]>();
                 extra.add(new String[]{"none", "Ninguna", null});
@@ -17923,10 +17923,10 @@ public class Main extends Activity {
         // 2.42: antes al final de Pantalla de inicio
         secIdle(body);
         secFullscreen(body);
-        LinearLayout out = section(body, "Salir de StradaOS");
-        row(out, "Abrir el launcher de fábrica", "Sale de StradaOS sin desinstalarlo", null, new Runnable() { public void run() { openFactoryLauncher(); } });
-        row(out, "Desactivar StradaOS", "Si la pantalla quedó atrapada en StradaOS: se apaga solo, sin ventanas de Android", null, new Runnable() { public void run() { confirmDisableSelf(); } });
-        row(out, "Desinstalar StradaOS", "Android pide confirmar", null, new Runnable() { public void run() { uninstallSelf(); } });
+        LinearLayout out = section(body, "Salir de LH's Track");
+        row(out, "Abrir el launcher de fábrica", "Sale de LH's Track sin desinstalarlo", null, new Runnable() { public void run() { openFactoryLauncher(); } });
+        row(out, "Desactivar LH's Track", "Si la pantalla quedó atrapada en LH's Track: se apaga solo, sin ventanas de Android", null, new Runnable() { public void run() { confirmDisableSelf(); } });
+        row(out, "Desinstalar LH's Track", "Android pide confirmar", null, new Runnable() { public void run() { uninstallSelf(); } });
         if (getPackageName().endsWith(".debug")) {
             LinearLayout sm = section(body, "Versión de prueba");
             choice(sm, "Simular pantalla", "Para probar otros tamaños en una tablet o celular", new String[]{"Real", "1024×600", "1280×720", "1920×720", "2000×1200", "1280×480", "768×1024", "1080×1920"},
@@ -18079,7 +18079,7 @@ public class Main extends Activity {
         List<String> items = new ArrayList<String>();
         java.text.DateFormat df = I18n.sdf("d MMM yyyy, HH:mm");
         for (Backup.Info i : found) {
-            items.add(df.format(new Date(i.created)) + "  ·  StradaOS " + i.version
+            items.add(df.format(new Date(i.created)) + "  ·  LH's Track " + i.version
                 + (Backup.AUTO.equals(i.file.getName()) ? "  ·  " + I18n.t("automática") : "") + "\n" + i.file.getParent());
         }
         if (doc != null) items.add(I18n.t("Buscar el archivo…"));
@@ -18101,14 +18101,14 @@ public class Main extends Activity {
         Backup.Info i = json == null ? null : Backup.peek(json);
         if (i == null) {
             new TB(this, dlg()).setTitle("No se pudo restaurar")
-                .setMessage("Este archivo no es una copia de seguridad de StradaOS").setPositiveButton("OK", null).show();
+                .setMessage("Este archivo no es una copia de seguridad de LH's Track").setPositiveButton("OK", null).show();
             return;
         }
         String when = i.created > 0 ? I18n.sdf("d MMM yyyy, HH:mm").format(new Date(i.created)) : "—";
-        String msg = I18n.t("Copia del") + " " + when + "  ·  StradaOS " + i.version
+        String msg = I18n.t("Copia del") + " " + when + "  ·  LH's Track " + i.version
             + (i.device.length() > 0 ? "\n" + I18n.t("Pantalla:") + " " + i.device : "")
             + "\n" + I18n.t("Ajustes guardados:") + " " + i.settings + (i.photo ? "  ·  " + I18n.t("con la foto del vehículo") : "")
-            + "\n\n" + I18n.t("Se reemplaza toda la configuración actual de StradaOS por la de la copia.");
+            + "\n\n" + I18n.t("Se reemplaza toda la configuración actual de LH's Track por la de la copia.");
         new TB(this, dlg()).raw()
             .setTitle(I18n.t("¿Restaurar esta copia?"))
             .setMessage(msg)
@@ -18322,7 +18322,7 @@ public class Main extends Activity {
         compatLine(b, "Android Auto / CarPlay de la pantalla", "Si la pantalla lo trae", nativeProjectionApp() != null, nativeProjectionApp() != null ? labelOf(nativeProjectionApp()) : "no detectado");
         compatLine(b, "CarPlay", "Pantalla con CarPlay o adaptador USB", carPlayApp() != null, carPlayApp() != null ? labelOf(carPlayApp()) : "no detectado");
         compatLine(b, "Mapa en 3D (inclinado) y nombre de la calle", "Android 4.1+", true, LiveMapView.fileMap != null ? "nombre de la calle desde el mapa sin conexión" : "nombre de la calle por internet (Photon)");
-        compatLine(b, "Mapa con internet seguro (TLS 1.2)", "Android 4.1+ (StradaOS lo activa)", true, SDK < 20 ? "en Android 4.x solo algunos servidores de mapas responden" : null);
+        compatLine(b, "Mapa con internet seguro (TLS 1.2)", "Android 4.1+ (LH's Track lo activa)", true, SDK < 20 ? "en Android 4.x solo algunos servidores de mapas responden" : null);
         compatLine(b, "Instalar actualizaciones desde la app", "Android 4.1+", true, SDK >= 26 ? "pide permiso «Instalar apps desconocidas»" : null);
         compatLine(b, "Íconos de Wi-Fi y Bluetooth arriba", "Android 4.1+", true, clwBt ? "Bluetooth: estado del celular desde la app de fábrica; toca para abrirla" : null);
         compatLine(b, "Tema según el modo oscuro del sistema", "Pantallas que lo cambian (p. ej. con las luces)", true,
@@ -18349,7 +18349,7 @@ public class Main extends Activity {
     private void btHelp() {
         new TB(this, dlg())
             .setTitle("Música Bluetooth")
-            .setMessage("• Se corta al salir de la app Bluetooth: sal con el botón Inicio (la casita), no con Atrás. Atrás cierra la app de fábrica y con ella la música.\n\n• No suena hasta abrir la app Bluetooth: activa «Abrir la app de música Bluetooth al conectar el celular» (aquí mismo). Abre la app un instante y vuelve al inicio.\n\n• La canción no aparece en el inicio (Android 5 o más nuevo): activa «Música de cualquier app» arriba y dale acceso a notificaciones a StradaOS.\n\n• Revisa en Ajustes → Accesos y apps que «Música Bluetooth» sea la app Bluetooth de tu pantalla.")
+            .setMessage("• Se corta al salir de la app Bluetooth: sal con el botón Inicio (la casita), no con Atrás. Atrás cierra la app de fábrica y con ella la música.\n\n• No suena hasta abrir la app Bluetooth: activa «Abrir la app de música Bluetooth al conectar el celular» (aquí mismo). Abre la app un instante y vuelve al inicio.\n\n• La canción no aparece en el inicio (Android 5 o más nuevo): activa «Música de cualquier app» arriba y dale acceso a notificaciones a LH's Track.\n\n• Revisa en Ajustes → Accesos y apps que «Música Bluetooth» sea la app Bluetooth de tu pantalla.")
             .setPositiveButton("Entendido", null)
             .show();
     }
@@ -18375,62 +18375,23 @@ public class Main extends Activity {
     }
 
     private void catAbout(LinearLayout body) {
-        LinearLayout c = section(body, "StradaOS");
-        LinearLayout r = rowBase(c, "StradaOS · Auto Head Unit UI", "Gratis y de código abierto. Una nueva vida para las pantallas Android del carro.");
+        LinearLayout c = section(body, "LH's Track");
+        LinearLayout r = rowBase(c, "LH's Track", "La pantalla de mi Golf, a mi manera.");
         ImageView logo = new ImageView(this);
         logo.setImageBitmap(asset("logo.png"));
         r.addView(logo, 0, new LinearLayout.LayoutParams((int) (56 * s), (int) (56 * s)));
         ((LinearLayout.LayoutParams) r.getChildAt(1).getLayoutParams()).leftMargin = (int) (14 * s);
-        // 2.41: descarga oficial (por la página falsa stradaos.com)
-        if (Canal.PLAY) row(c, "Descarga oficial", "StradaOS es gratis. Descárgalo solo desde Google Play, GitHub o nuestra página", null,
-            new Runnable() { public void run() { linkDialog("Descarga oficial", "Las únicas fuentes oficiales de StradaOS son Google Play, GitHub (github.com/lordnordic-debug/StradaOS) y nuestra página. Esta es StradaOS en Google Play:", Updates.PLAY_URL); } });
-        else row(c, "Descarga oficial", "StradaOS es gratis. Descárgalo solo desde GitHub o desde nuestra página", null,
-            new Runnable() { public void run() { linkDialog("Descarga oficial", "StradaOS es gratis y no se vende. Las únicas fuentes oficiales son GitHub (github.com/lordnordic-debug/StradaOS) y nuestra página:", Updates.SITE_URL); } });
         row(c, "Versión", null, Updates.currentVersion(this), null);
         row(c, "Android de la pantalla", "Real: " + androidName(SDK) + " · ver qué funciona aquí", android.os.Build.VERSION.RELEASE + " (API " + SDK + ")", new Runnable() { public void run() { showCompat(); } });
-        row(c, "Registro de fallos", "Cierres inesperados o bloqueos de StradaOS en esta pantalla", Guard.read(this) == null ? "Sin fallos" : "Ver",
+        row(c, "Registro de fallos", "Cierres inesperados o bloqueos de LH's Track en esta pantalla", Guard.read(this) == null ? "Sin fallos" : "Ver",
             new Runnable() { public void run() { showGuardLog(); } });
 
-        LinearLayout u = section(body, "Actualizaciones");
-        if (Canal.PLAY) {   // las actualizaciones las entrega Google Play
-            row(u, "Instalado desde Google Play", "Las actualizaciones llegan por esa app", null, null);
-            row(u, "Canal de actualizaciones", null, "Google Play", null);
-        } else {
-        final boolean fd = Updates.fromFdroid(this);
-        if (fd) row(u, "Instalado desde " + Updates.storeName(this), "Las actualizaciones llegan por esa app", null, null);
-        toggle(u, fd ? "Avisar también de versiones en GitHub" : "Comprobar actualizaciones automáticamente",
-            fd ? "Opcional: las descargas de GitHub no pasan por la revisión de la tienda" : "Al abrir StradaOS con internet, una vez al día",
-            prefs.getBoolean("auto_update", !fd), new IntCb() { public void on(final int i) {
-                if (i == 1 && fd) {
-                    new TB(Main.this, dlg()).setTitle("Actualizaciones desde GitHub")
-                        .setMessage("Instalaste StradaOS desde " + Updates.storeName(Main.this) + ". Si activas esto, StradaOS revisará una vez al día las versiones publicadas en github.com/" + Updates.OWNER + "/" + Updates.REPO + " y te ofrecerá descargarlas desde ahí.\n\nEsas descargas no pasan por la revisión de la tienda. Puede que GitHub tenga una versión un poco antes que la tienda.")
-                        .setPositiveButton("Activar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
-                            prefs.edit().putBoolean("auto_update", true).apply(); showSettings(settingsCat); } })
-                        .setNegativeButton("Cancelar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { showSettings(settingsCat); } })
-                        .show();
-                    return;
-                }
-                prefs.edit().putBoolean("auto_update", i == 1).apply(); showSettings(settingsCat);
-            }});
-        row(u, "Canal de actualizaciones", null, fd ? Updates.storeName(this) : "GitHub Releases", null);
-        long last = prefs.getLong("upd_last", 0);
-        row(u, "Buscar actualizaciones", last == 0 ? "Aún no se ha comprobado"
-                : "Última comprobación: " + new SimpleDateFormat("yyyy-MM-dd HH:mm", ES).format(new Date(last)), null,
-            new Runnable() { public void run() { checkUpdates(true); } });
-        }
-
-        LinearLayout k = section(body, "Comunidad");
-        row(k, "Dar una estrella en GitHub", "Ayuda a que más personas encuentren StradaOS", "★",
-            new Runnable() { public void run() { linkDialog("Dar una estrella ⭐", "Abre el repositorio y toca «Star». ¡Gracias!", Updates.REPO_URL); } });
-        if (!Canal.PLAY) row(k, "Donar", "Si StradaOS revivió tu pantalla, invítame un café", "☕",
-            new Runnable() { public void run() { linkDialog("Apoya el proyecto ☕", "StradaOS es gratis. Las donaciones ayudan a mantenerlo y a probarlo en más pantallas.", Updates.donateUrl(Main.this)); } });
-        row(k, "Reportar un problema o sugerir algo", "Crea un «issue» en GitHub (adjunta el diagnóstico)", null,
-            new Runnable() { public void run() { linkDialog("Reportar un problema", "Cuenta tu modelo de pantalla y su versión de Android. Puedes adjuntar la carpeta StradaDiag (Sistema → Exportar diagnóstico).", Updates.ISSUES_URL); } });
-        row(k, "Código fuente", Updates.REPO_URL.replace("https://", ""), null,
-            new Runnable() { public void run() { linkDialog("Código fuente", "Licencia GPL-3.0", Updates.REPO_URL); } });
+        row(c, "Código fuente", "github.com/MohaLhii/StradaV1", null,
+            new Runnable() { public void run() { linkDialog("Código fuente", "Licencia GPL-3.0", "https://github.com/MohaLhii/StradaV1"); } });
 
         LinearLayout l = section(body, "Créditos y licencias");
         row(l, "Licencia", "GNU General Public License v3.0", null, null);
+        row(l, "Basado en", "StradaOS, de lordnordic-debug (GPL-3.0)", null, null);
         row(l, "Mapas", "© colaboradores de OpenStreetMap, OpenTopoMap, Esri", null, null);
         row(l, "Clima", "Open-Meteo.com (CC BY 4.0)", null, null);
         row(l, "Android Auto", "Open Headunit (GPL-3.0) · Android Auto es marca de Google", null, null);
@@ -18516,7 +18477,7 @@ public class Main extends Activity {
         // con el aviso contra estafas las notas quedan un poco más bajas, para que la ventana quepa en 600 px
         box.addView(sc, new LinearLayout.LayoutParams(-1, (int) ((Updates.scamNotice(r.notes) ? 150 : 200) * s)));
         AlertDialog.Builder b = new TB(this, dlg())
-            .setTitle("Nueva versión de StradaOS")
+            .setTitle("Nueva versión de LH's Track")
             .setView(box);
         if (Updates.fromFdroid(this) && !prefs.getBoolean("auto_update", false)) {
             // instalada desde una tienda: se actualiza por ahí; GitHub queda como opción explícita
@@ -18524,14 +18485,14 @@ public class Main extends Activity {
                 + "\nActualiza desde " + Updates.storeName(this) + " cuando llegue. Descargar de GitHub omite la revisión de la tienda."));
             b.setPositiveButton("Entendido", null)
              .setNeutralButton("Ver en GitHub", new DialogInterface.OnClickListener() {
-                 public void onClick(DialogInterface d, int w) { linkDialog("StradaOS " + r.version, "Descarga desde GitHub:", r.pageUrl); } })
+                 public void onClick(DialogInterface d, int w) { linkDialog("LH's Track " + r.version, "Descarga desde GitHub:", r.pageUrl); } })
              .show();
             return;
         }
         b
             .setPositiveButton(r.apkUrl != null ? "Descargar e instalar" : "Ver en GitHub", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
-                    if (r.apkUrl != null) downloadUpdate(r); else linkDialog("StradaOS " + r.version, "Descarga la nueva versión desde:", r.pageUrl);
+                    if (r.apkUrl != null) downloadUpdate(r); else linkDialog("LH's Track " + r.version, "Descarga la nueva versión desde:", r.pageUrl);
                 }
             })
             .setNeutralButton("Omitir esta versión", new DialogInterface.OnClickListener() {
@@ -18557,7 +18518,7 @@ public class Main extends Activity {
         card.setBackgroundDrawable(bg);
         TextView t = tv("Cuidado con las estafas", 14, RED, true);
         card.addView(t);
-        TextView m = tv("StradaOS es gratis y no se vende. stradaos.com y páginas parecidas no son nuestras: no pagues ni descargues nada de ahí. Las únicas fuentes oficiales son:", 13, TEXT, false);
+        TextView m = tv("LH's Track es gratis y no se vende. stradaos.com y páginas parecidas no son nuestras: no pagues ni descargues nada de ahí. Las únicas fuentes oficiales son:", 13, TEXT, false);
         m.setSingleLine(false);
         m.setPadding(0, (int) (4 * s), 0, 0);
         card.addView(m);
@@ -18565,7 +18526,7 @@ public class Main extends Activity {
         links.setSingleLine(false);
         links.setPadding(0, (int) (4 * s), 0, 0);
         card.addView(links);
-        TextView f = tv("Si algún día hay una página nueva, lo anunciaremos aquí y donde siempre hemos promocionado StradaOS.", 12, MUTED, false);
+        TextView f = tv("Si algún día hay una página nueva, lo anunciaremos aquí y donde siempre hemos promocionado LH's Track.", 12, MUTED, false);
         f.setSingleLine(false);
         f.setPadding(0, (int) (4 * s), 0, 0);
         card.addView(f);
@@ -18578,7 +18539,7 @@ public class Main extends Activity {
     /** Descarga el APK y abre el instalador; si esta pantalla no puede conectarse, muestra el código QR. */
     private void downloadUpdate(final Updates.Release r) {
         if (Canal.PLAY || !unknownSourcesOk()) return;   // en Play actualiza la tienda
-        final ProgressDialogLite pd = new ProgressDialogLite("Descargando StradaOS " + r.version + "…");
+        final ProgressDialogLite pd = new ProgressDialogLite("Descargando LH's Track " + r.version + "…");
         new Thread(new Runnable() { public void run() {
             File out = null;
             try {
@@ -18593,7 +18554,7 @@ public class Main extends Activity {
                 os.close();
                 out.setReadable(true, false);
                 if (!verifyApk(out)) {
-                    Guard.log("Actualización rechazada: el APK descargado no es StradaOS firmado con la misma llave.");
+                    Guard.log("Actualización rechazada: el APK descargado no es LH's Track firmado con la misma llave.");
                     out.delete();
                     out = null;
                 }
@@ -18601,7 +18562,7 @@ public class Main extends Activity {
             final File f = out;
             runOnUiThread(new Runnable() { public void run() {
                 pd.dismiss();
-                if (f != null) installFile(f, "StradaOS " + r.version);
+                if (f != null) installFile(f, "LH's Track " + r.version);
                 else linkDialog("Descárgala desde tu celular", "Esta pantalla no pudo descargar el archivo. Escanea el código, descarga el APK y pásalo por USB.", r.pageUrl);
             }});
         }}).start();
@@ -18616,12 +18577,12 @@ public class Main extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageBitmap(asset("logo.png"));
         box.addView(logo, new LinearLayout.LayoutParams((int) (64 * s), (int) (64 * s)));
-        TextView t = tv("¿Disfrutando StradaOS?", 20, TEXT, true);
+        TextView t = tv("¿Disfrutando LH's Track?", 20, TEXT, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, (int) (14 * s), 0, (int) (8 * s));
         box.addView(t);
-        TextView m = tv(Canal.PLAY ? "Si te gusta usar StradaOS, dale una estrella en GitHub."
-            : "Si te gusta usar StradaOS, dale una estrella en GitHub. Y si revivió tu pantalla, considera invitarme un café ☕", 14, SOFT, false);
+        TextView m = tv(Canal.PLAY ? "Si te gusta usar LH's Track, dale una estrella en GitHub."
+            : "Si te gusta usar LH's Track, dale una estrella en GitHub. Y si revivió tu pantalla, considera invitarme un café ☕", 14, SOFT, false);
         m.setSingleLine(false);
         m.setGravity(Gravity.CENTER);
         box.addView(m);
@@ -18636,7 +18597,7 @@ public class Main extends Activity {
         if (!Canal.PLAY) enjoy.setNeutralButton("Donar", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     prefs.edit().putBoolean("enjoy_done", true).apply();
-                    linkDialog("Apoya el proyecto ☕", "StradaOS es gratis. Las donaciones ayudan a mantenerlo.", Updates.donateUrl(Main.this));
+                    linkDialog("Apoya el proyecto ☕", "LH's Track es gratis. Las donaciones ayudan a mantenerlo.", Updates.donateUrl(Main.this));
                 }
             });
         enjoy.setNegativeButton("Más tarde", new DialogInterface.OnClickListener() {
@@ -19061,12 +19022,12 @@ public class Main extends Activity {
         final List<ResolveInfo> homes = otherHomes();
         if (homes.isEmpty()) {
             // sin otra pantalla de inicio, desactivar dejaría el equipo sin inicio
-            toast("No encontré otra pantalla de inicio: StradaOS no se puede desactivar en este equipo");
+            toast("No encontré otra pantalla de inicio: LH's Track no se puede desactivar en este equipo");
             return;
         }
         new TB(this, dlg())
-            .setTitle("¿Desactivar StradaOS?")
-            .setMessage("StradaOS deja de ser la pantalla de inicio, ya no se abre al encender y vuelve el launcher de fábrica. No pide confirmaciones de Android, así que sirve aunque la pantalla haya quedado atrapada.\n\nPara volver a usarlo después: desinstálalo desde los ajustes de la pantalla e instálalo de nuevo.")
+            .setTitle("¿Desactivar LH's Track?")
+            .setMessage("LH's Track deja de ser la pantalla de inicio, ya no se abre al encender y vuelve el launcher de fábrica. No pide confirmaciones de Android, así que sirve aunque la pantalla haya quedado atrapada.\n\nPara volver a usarlo después: desinstálalo desde los ajustes de la pantalla e instálalo de nuevo.")
             .setPositiveButton("Desactivar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { disableSelf(homes.get(0)); } })
             .setNegativeButton("Cancelar", null)
             .show();
@@ -19112,8 +19073,8 @@ public class Main extends Activity {
         if (isDefaultHome()) return false;
         homeAsked = true;
         new TB(this, dlg())
-            .setTitle("StradaOS aún no es tu pantalla de inicio")
-            .setMessage("Por eso al encender el carro o al tocar Inicio aparece el menú de fábrica.\n\nToca «Fijar ahora», elige StradaOS y luego «Siempre».")
+            .setTitle("LH's Track aún no es tu pantalla de inicio")
+            .setMessage("Por eso al encender el carro o al tocar Inicio aparece el menú de fábrica.\n\nToca «Fijar ahora», elige LH's Track y luego «Siempre».")
             .setPositiveButton("Fijar ahora", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { makeDefaultHome(); if (after != null) after.run(); } })
             .setNegativeButton("Ahora no", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { if (after != null) after.run(); } })
             .setNeutralButton("No volver a preguntar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
@@ -19128,7 +19089,7 @@ public class Main extends Activity {
         if (SDK >= 29) {
             try { if (Modern.requestHomeRole(this, REQ_HOME)) return; } catch (Throwable ignored) { }
         }
-        toast("Elige StradaOS y toca «Siempre»");
+        toast("Elige LH's Track y toca «Siempre»");
         PackageManager pm = getPackageManager();
         ComponentName fake = new ComponentName(this, FakeHome.class);
         try {
@@ -19146,14 +19107,14 @@ public class Main extends Activity {
     private void homeResult() {
         if (!homeFixing) return;
         homeFixing = false;
-        if (isDefaultHome()) toast("Listo: StradaOS es tu pantalla de inicio");
+        if (isDefaultHome()) toast("Listo: LH's Track es tu pantalla de inicio");
         else homeHelp();
     }
 
     private void homeHelp() {
         new TB(this, dlg())
-            .setTitle("Fijar StradaOS a mano")
-            .setMessage("Algunas pantallas no muestran la lista para elegir. Prueba así:\n\n1. Toca el botón Inicio (la casita) de la pantalla. Si pregunta qué app usar, elige StradaOS → Siempre.\n2. Si no pregunta: en los ajustes de la pantalla busca Aplicaciones → Aplicaciones predeterminadas → Pantalla de inicio (o «App de inicio») y elige StradaOS.\n3. Con Android 10 o más nuevo, no lo elijas desde el modo fábrica de la pantalla («Launcher», «Interfaz» o «UI»): en algunas marcas eso deja las demás apps sin poder abrirse. En Android 4 a 9 sí puedes usar esa opción.\n\nSi tu pantalla siempre vuelve a su menú de fábrica al encender, activa «Abrir StradaOS al encender» en Ajustes → Sistema.")
+            .setTitle("Fijar LH's Track a mano")
+            .setMessage("Algunas pantallas no muestran la lista para elegir. Prueba así:\n\n1. Toca el botón Inicio (la casita) de la pantalla. Si pregunta qué app usar, elige LH's Track → Siempre.\n2. Si no pregunta: en los ajustes de la pantalla busca Aplicaciones → Aplicaciones predeterminadas → Pantalla de inicio (o «App de inicio») y elige LH's Track.\n3. Con Android 10 o más nuevo, no lo elijas desde el modo fábrica de la pantalla («Launcher», «Interfaz» o «UI»): en algunas marcas eso deja las demás apps sin poder abrirse. En Android 4 a 9 sí puedes usar esa opción.\n\nSi tu pantalla siempre vuelve a su menú de fábrica al encender, activa «Abrir LH's Track al encender» en Ajustes → Sistema.")
             .setPositiveButton("Entendido", null)
             .show();
     }
@@ -19179,7 +19140,7 @@ public class Main extends Activity {
     private void pickFor(final String key, String name, final Runnable after) {
         List<String[]> extra = new ArrayList<String[]>();
         extra.add(new String[]{"auto", "↺  Automático (por defecto)", "restart_alt"});
-        if ("nav_app".equals(key)) extra.add(new String[]{"internal", "★  En el mapa de StradaOS (integrada)", "navigation"});
+        if ("nav_app".equals(key)) extra.add(new String[]{"internal", "★  En el mapa de LH's Track (integrada)", "navigation"});
         String[] pin = "nav_app".equals(key) ? NAV_PKGS : "music_app".equals(key) ? MUSIC_PKGS : null;
         pickApp("¿Qué app abre «" + name + "»?", extra, pin, true, new TargetCb() { public void on(String target) {
             if ("auto".equals(target)) {
@@ -19330,7 +19291,7 @@ public class Main extends Activity {
         if (SDK >= 26) {
             try {
                 if (Modern.canInstall(this)) return true;
-                toast("Permite «Instalar apps desconocidas» para StradaOS y vuelve a tocar.");
+                toast("Permite «Instalar apps desconocidas» para LH's Track y vuelve a tocar.");
                 return false;
             } catch (Throwable e) { return true; }
         }
@@ -20093,7 +20054,7 @@ public class Main extends Activity {
 
     private String linkName() {
         String car = prefs.getString("car_name", "");
-        return car == null || car.trim().length() == 0 || "Mi vehículo".equals(car) ? "StradaOS" : "StradaOS · " + car.trim();
+        return car == null || car.trim().length() == 0 || "Mi vehículo".equals(car) ? "LH's Track" : "LH's Track · " + car.trim();
     }
 
     /** Enciende, apaga o renombra el receptor según el ajuste. */
@@ -20467,7 +20428,7 @@ public class Main extends Activity {
     private void pickObdUnits() {
         Units.load(prefs);
         String[] o = {
-            I18n.t("Automáticas: como el resto de StradaOS") + " (" + Units.summaryFor(prefs, "auto") + ")",
+            I18n.t("Automáticas: como el resto de LH's Track") + " (" + Units.summaryFor(prefs, "auto") + ")",
             I18n.t("Métricas") + " (" + Units.summaryFor(prefs, "metric") + ")",
             I18n.t("EE. UU.") + " (" + Units.summaryFor(prefs, "us") + ")",
             I18n.t("Reino Unido") + " (" + Units.summaryFor(prefs, "uk") + ")"};
@@ -20597,7 +20558,7 @@ public class Main extends Activity {
             int nc = Obd.dtcs.size();
             for (String x : Obd.pending) if (!Obd.dtcs.contains(x)) nc++;
             LinearLayout dg = section(body, "Diagnóstico");
-            row(dg, "Alertas", "Qué vigila StradaOS y cuándo avisa por voz",
+            row(dg, "Alertas", "Qué vigila LH's Track y cuándo avisa por voz",
                 al.isEmpty() ? I18n.t("Todo normal") : I18n.t(al.size() == 1 ? "1 activa" : al.size() + " activas"), obdGo("obd_alerts"));
             row(dg, "Códigos de falla", "Qué significan y qué hacer; borrarlos con el motor apagado",
                 nc == 0 ? I18n.t(Obd.lastDtcCheck > 0 ? "Ninguno" : "—") : String.valueOf(nc), obdGo("obd_codes"));
@@ -20617,7 +20578,7 @@ public class Main extends Activity {
             LinearLayout c = section(body, "Escáner");
             row(c, "Escáner", "Bluetooth emparejado, Wi-Fi (IP y puerto), cable USB o un auto simulado para probar", ObdDialogs.deviceName(this),
                 new Runnable() { public void run() { d.pickAdapter(); } });
-            row(c, "Buscar escáneres Bluetooth cercanos", "Empareja el escáner sin salir de StradaOS (clave 1234 o 0000)", null,
+            row(c, "Buscar escáneres Bluetooth cercanos", "Empareja el escáner sin salir de LH's Track (clave 1234 o 0000)", null,
                 new Runnable() { public void run() { d.discover(); } });
             // 2.31 (#51): escáner por cable USB (pantallas cuyo Bluetooth no ve el escáner, como muchas FYT)
             row(c, "Escáner por cable USB", "Cable ELM327 USB (chips CH340, FTDI, PL2303 o CP2102)", null,
@@ -20625,7 +20586,7 @@ public class Main extends Activity {
             liveRow(c, "Conexión", null, "status", new Runnable() { public void run() { d.reconnect(); } });
             row(c, "Reconectar", null, null, new Runnable() { public void run() { d.reconnect(); } });
             LinearLayout o = section(body, "Al encender");
-            toggle(o, "Conectar al iniciar StradaOS", "Las alertas funcionan aunque estés en otra app (con una notificación fija)",
+            toggle(o, "Conectar al iniciar LH's Track", "Las alertas funcionan aunque estés en otra app (con una notificación fija)",
                 prefs.getBoolean("obd_autostart", true), new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("obd_autostart", i == 1).apply(); showSettings(C_VEHICLE); }});
             LinearLayout h2 = section(body, "Ayuda");
@@ -20723,7 +20684,7 @@ public class Main extends Activity {
             final boolean multiBad = prefs.getString("obd_multi_bad", "").length() > 0
                 && prefs.getString("obd_multi_bad", "").equals(prefs.getString("obd_addr", "demo"));
             toggle(m, "Leer varios datos por consulta", multiBad
-                    ? "Tu escáner no lo entiende: StradaOS lee de a un dato. Actívalo para volver a probar"
+                    ? "Tu escáner no lo entiende: LH's Track lee de a un dato. Actívalo para volver a probar"
                     : "Más rápido. Apágalo si tu escáner se desconecta a cada rato",
                 prefs.getBoolean("obd_multi", true) && !multiBad, new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("obd_multi", i == 1).remove("obd_multi_bad").apply();
@@ -20732,7 +20693,7 @@ public class Main extends Activity {
             final String addrNow = prefs.getString("obd_addr", "demo");
             final boolean noReset = addrNow.equals(prefs.getString("obd_noreset", ""));
             toggle(m, "Reiniciar el escáner al conectar", noReset
-                    ? "Tu escáner se desconectaba al reiniciarlo: StradaOS se conecta sin reiniciarlo. Actívalo para volver a probar"
+                    ? "Tu escáner se desconectaba al reiniciarlo: LH's Track se conecta sin reiniciarlo. Actívalo para volver a probar"
                     : "Lo normal. Apágalo si tu escáner se conecta y se desconecta sin parar",
                 !noReset, new IntCb() { public void on(int i) {
                     if (i == 1) prefs.edit().remove("obd_noreset").apply();
@@ -20744,7 +20705,7 @@ public class Main extends Activity {
                     prefs.edit().putBoolean("obd_speed", i == 1).apply(); showSpeed(); showSettings(C_VEHICLE); }});
             // Solo en StradaOS Prueba: ver el velocímetro con el auto simulado, para probar sin escáner
             if (getPackageName().endsWith(".debug"))
-                toggle(ve, "Prueba: usar también el auto simulado", "Solo en StradaOS Prueba. Elige «Auto simulado» en Conexión y mira el inicio",
+                toggle(ve, "Prueba: usar también el auto simulado", "Solo en LH's Track. Elige «Auto simulado» en Conexión y mira el inicio",
                     prefs.getBoolean("obd_speed_demo", false), new IntCb() { public void on(int i) {
                         prefs.edit().putBoolean("obd_speed_demo", i == 1).apply(); showSpeed(); showSettings(C_VEHICLE); }});
             LinearLayout pn = section(body, "Panel del vehículo");
