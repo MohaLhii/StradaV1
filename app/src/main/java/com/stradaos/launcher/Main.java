@@ -1708,6 +1708,9 @@ public class Main extends Activity {
                 .putInt("dock_count", 4).putString("dock_0", "fn:carplay").putString("dock_1", "fn:obd")
                 .putString("dock_2", "fn:carset").apply();
         }
+        if (!prefs.getBoolean("v1_init3", false)) {   // StradaV1: modo noche automático (claro de día, oscuro de noche)
+            prefs.edit().putBoolean("v1_init3", true).putString("theme", "auto").apply();
+        }
         if (!prefs.getBoolean("v1_init2", false)) {   // StradaV1: botón «Ir a Casa» con la casa de Moha
             prefs.edit().putBoolean("v1_init2", true).putInt("dock_count", 5).putString("dock_3", "fn:nav_home")
                 .putString("v1_home_query", "Calle Joan Fuster 2, l'Alcora, 12110 Castellón").apply();
