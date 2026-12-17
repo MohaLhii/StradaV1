@@ -963,9 +963,11 @@ public class LiveMapView extends View {
             far = kmh > 65 ? 15 : kmh > 30 ? 16 : 17;    // lo más lejos (con el margen); entre los dos, se queda
         }
         near += zoomBias; far += zoomBias;
-        // StradaV1 (Golf VII): mapa un nivel más cerca que en StradaOS (sin pasar del máximo del mapa)
+        // StradaV1 (Golf VII): en ciudad, un nivel más cerca que en StradaOS (calles y sitios); en autovía (nivel 15)
+        // como siempre, para ver las ciudades y pueblos a los que se llega
         int mz = maxZoom();
-        near = Math.min(mz, near + 1); far = Math.min(mz, far + 1);
+        if (near >= 16) near = Math.min(mz, near + 1);
+        if (far >= 16) far = Math.min(mz, far + 1);
         return Math.max(far, Math.min(zoom, near));
     }
 
@@ -1976,7 +1978,8 @@ public class LiveMapView extends View {
             OfflineMap.PlaceLabel pl = ref.pl;
             if (pl.isPoi) break;
             if (!lblPlaceDone.add(pl.name)) continue;
-            float textSize = (pl.rank >= 5 ? 14.5f : pl.rank == 4 ? 13f : pl.rank == 3 ? 11.5f : 10.5f) * s * pal.tk;
+            // StradaV1: ciudades y pueblos más grandes, para verlos de lejos
+            float textSize = (pl.rank >= 5 ? 17f : pl.rank == 4 ? 15f : pl.rank == 3 ? 13f : 10.5f) * s * pal.tk;
             lblTxt.setTextSize(textSize);
             lblHalo.setTextSize(textSize);
             float tw = lblTxt.measureText(pl.name);
