@@ -61,7 +61,7 @@ jobs:
           git push -f origin refs/tags/prueba
           if gh release view prueba >/dev/null 2>&1; then
             gh release upload prueba StradaOS-prueba.apk --clobber
-            gh release edit prueba --title "Prueba · $SHORT" --notes "$NOTES" --prerelease --latest=false
+            gh release edit prueba --title "Prueba · $SHORT" --notes "$NOTES" --prerelease || true
           else
             gh release create prueba StradaOS-prueba.apk --title "Prueba · $SHORT" --notes "$NOTES" --prerelease --latest=false
           fi
