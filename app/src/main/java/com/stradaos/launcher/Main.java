@@ -1715,6 +1715,9 @@ public class Main extends Activity {
                 .putInt("dock_count", 4).putString("dock_0", "fn:carplay").putString("dock_1", "fn:obd")
                 .putString("dock_2", "fn:carset").apply();
         }
+        if (!prefs.getBoolean("v1_init5", false)) {   // StradaV1: avisos de radares encendidos de fábrica
+            prefs.edit().putBoolean("v1_init5", true).putBoolean("road_alerts", true).putBoolean("ra_cam", true).apply();
+        }
         if (!prefs.getBoolean("v1_init4", false)) {   // StradaV1: tema nocturno al encender las luces del coche (cable ILL)
             prefs.edit().putBoolean("v1_init3", true).putBoolean("v1_init4", true).putString("theme", "system").apply();
         }

@@ -273,6 +273,25 @@ final class RoadInfo {
                 best = p; bestD = d;
             }
         }
+        // StradaV1: radares fijos, de tramo y zonas de radar móvil de España (lista dentro del APK, sin internet)
+        V1Radars.load(c);
+        if (enabled(sp, CAM)) for (int i : V1Radars.near(la, lo)) {
+            long id = -1000000L - i;
+            if (alerted.containsKey(id)) continue;
+            double pla = V1Radars.lat(i), plo = V1Radars.lon(i);
+            double reach = reach(CAM, ms) * (early ? 1.6 : 1) * (V1Radars.kind(i) == 'M' ? 1.5 : 1);
+            if (Math.abs(pla - la) * 111320 > reach || Math.abs(plo - lo) * 111320 * cosLa > reach) continue;
+            double d = dist(la, lo, pla, plo);
+            if (d > reach || d < 15 || d >= bestD) continue;
+            double ang = angDiff(brg(la, lo, pla, plo), hd);
+            if (ang > 45 || d * Math.sin(Math.toRadians(ang)) > 40 + d * 0.04) continue;
+            int rb = V1Radars.bearing(i);
+            if (rb >= 0 && angDiff(rb, hd) > 60) continue;   // vigila el otro sentido
+            if (best != null && best.type == CAM && dist(best.la, best.lo, pla, plo) < 100) continue;   // ya está (OSM)
+            Poi p = new Poi();
+            p.id = id; p.type = CAM; p.la = pla; p.lo = plo; p.sp = (short) V1Radars.limit(i);
+            best = p; bestD = d;
+        }
         if (best == null) return;
         alert = best; alertDist = bestD; alertFrom = bestD; alertAt = now;
         alerted.put(best.id, now);

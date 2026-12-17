@@ -19,3 +19,4 @@ keystore.properties
 # Sistema
 .DS_Store
 Thumbs.db
+app/src/main/assets/v1/radares.csv
