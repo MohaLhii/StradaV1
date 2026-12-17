@@ -46,7 +46,7 @@ go ajustes:0 5;                        shot 02-ajustes
 go ajustes:10 5;                       shot 03-acerca-de
 back; go inicio 5
 # navegación hacia Castellón, moviendo el coche por la CV-16
-go "nav-ir:39.9864,-0.0513,Castelló de la Plana" 12
+go "nav-ir:39.9864,-0.0513,Castellon" 12
 lon=-0.2004; lat=40.0663
 for k in $(seq 1 12); do lon=$(awk "BEGIN{print $lon + 0.0012}"); lat=$(awk "BEGIN{print $lat - 0.0006}"); pos $lon $lat; sleep 1.5; done
 sleep 4;                               shot 04-navegando
