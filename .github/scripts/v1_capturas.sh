@@ -40,21 +40,24 @@ adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true
 pos() { adb emu geo fix "$1" "$2" >/dev/null 2>&1; }   # lon lat
 for k in 1 2 3; do pos -0.2004 40.0663; sleep 1; done   # l'Alcora
 adb shell am start -n $ACT --es prueba saltar >/dev/null; sleep 15
+go idioma:es 8
+go unidad:auto 4
 for k in 1 2 3; do pos -0.2004 40.0663; sleep 1; done
 go inicio 10;                          shot 01-inicio-dia
 go ajustes:0 5;                        shot 02-ajustes
 go ajustes:10 5;                       shot 03-acerca-de
 back; go inicio 5
 # navegación hacia Castellón, moviendo el coche por la CV-16
-go "nav-ir:39.9864,-0.0513,Castellon" 12
+go "nav-ir:39.9864,-0.0513,Castellon" 25
 lon=-0.2004; lat=40.0663
-for k in $(seq 1 12); do lon=$(awk "BEGIN{print $lon + 0.0012}"); lat=$(awk "BEGIN{print $lat - 0.0006}"); pos $lon $lat; sleep 1.5; done
+for k in $(seq 1 15); do lon=$(awk "BEGIN{print $lon + 0.0010}"); lat=$(awk "BEGIN{print $lat - 0.0005}"); pos $lon $lat; sleep 1.5; done
 sleep 4;                               shot 04-navegando
-go inicio 3
 adb shell cmd uimode night yes >/dev/null 2>&1 || true
 sleep 8;                               shot 05-navegando-noche
-sleep 2;                               shot 06-noche-2
+go nav-salir 4
+go inicio 6;                           shot 06-inicio-noche
 # 2 min sin tocar: solo el mapa
 sleep 128;                             shot 07-solo-mapa
 adb shell cmd uimode night no >/dev/null 2>&1 || true
-adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A15 > "$OUT/errores.txt" || true
+adb logcat -d | grep -E "FATAL EXCEPTION" -A15 > "$OUT/errores.txt" || true
+adb logcat -d | grep -iE "StradaNav|Nav:" | tail -40 > "$OUT/nav.txt" || true
