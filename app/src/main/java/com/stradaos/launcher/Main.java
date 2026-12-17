@@ -1708,6 +1708,10 @@ public class Main extends Activity {
                 .putInt("dock_count", 4).putString("dock_0", "fn:carplay").putString("dock_1", "fn:obd")
                 .putString("dock_2", "fn:carset").apply();
         }
+        if (!prefs.getBoolean("v1_init2", false)) {   // StradaV1: botón «Ir a Casa» con la casa de Moha
+            prefs.edit().putBoolean("v1_init2", true).putInt("dock_count", 5).putString("dock_3", "fn:nav_home")
+                .putString("v1_home_query", "Calle Joan Fuster 2, l'Alcora, 12110 Castellón").apply();
+        }
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
         premium = premiumActive();
         Prem.style = premium ? prefs.getString("premium_theme", Aurora.ID) : Aurora.ID;
@@ -12051,6 +12055,29 @@ public class Main extends Activity {
 
     private void navigateSavedSlot(String key, String label) {
         Nav.Place p = Nav.savedPlace(this, key);
+        // StradaV1: la casa viene escrita de fábrica; la primera vez se busca (con o sin internet) y queda guardada.
+        // Se cambia como siempre en Navegación → Casa.
+        final String hq = prefs.getString("v1_home_query", null);
+        if (p == null && "nav_home".equals(key) && hq != null) {
+            toast("Buscando tu casa…");
+            Nav.search(this, hq, 40.067, -0.200, false, new Nav.SearchCb() {
+                public void onResult(List<Nav.Place> places, String error) {
+                    if (places == null || places.isEmpty()) {
+                        prefs.edit().putString("v1_home_query", "Joan Fuster, l'Alcora").apply();
+                        toast("No encontré la casa. Configúrala en Navegación → Casa");
+                        if (prefs.getBoolean("map_live", true)) openNavSearch();
+                        return;
+                    }
+                    Nav.Place h = places.get(0);
+                    h.name = "Casa";
+                    h.sub = "Calle Joan Fuster 2, l'Alcora";
+                    Nav.setSavedPlace(Main.this, "nav_home", h);
+                    prefs.edit().remove("v1_home_query").apply();
+                    startInternalNav(h);
+                }
+            });
+            return;
+        }
         if (p == null) {
             toast("Configura «" + label + "» primero en Navegación");
             if (prefs.getBoolean("map_live", true)) openNavSearch();

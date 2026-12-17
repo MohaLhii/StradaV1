@@ -13,6 +13,11 @@ on:
 permissions:
   contents: write
 
+# StradaV1: un push nuevo cancela la compilación anterior (no se pisan al publicar)
+concurrency:
+  group: compilar-debug
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
