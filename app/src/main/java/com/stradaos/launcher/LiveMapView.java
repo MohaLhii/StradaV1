@@ -462,7 +462,7 @@ public class LiveMapView extends View {
         roadLabel = sp.getBoolean("map_road_name", true);
         crossLabels = sp.getBoolean("map_cross_names", true);
         fileBackup = sp.getBoolean("map_file_backup", false);
-        setScreenLabels(sp.getBoolean("map_upright_names", false));
+        setScreenLabels(sp.getBoolean("map_upright_names", true));   // StradaV1: encendido de fábrica (POI con iconos)
         RoadName.onChange = new Runnable() { public void run() { invalidate(); } };
         CrossNames.onChange = RoadName.onChange;
         synchronized (VIEWS) { VIEWS.add(new java.lang.ref.WeakReference<LiveMapView>(this)); }
@@ -2067,18 +2067,149 @@ public class LiveMapView extends View {
         float poiTs = 9.5f * s * pal.tk;
         lblTxt.setTextSize(poiTs);
         lblHalo.setTextSize(poiTs);
-        for (int i = 0; i < lblPlaces.size() && lblUsed.size() < 26; i++) {
+        float ir = 7.5f * s;   // StradaV1: radio del icono
+        for (int i = 0; i < lblPlaces.size() && lblUsed.size() < 48; i++) {
             PlaceDrawRef ref = lblPlaces.get(i);
             OfflineMap.PlaceLabel pl = ref.pl;
             if (!pl.isPoi) continue;
-            if (!lblPlaceDone.add(pl.name)) continue;
-            float tw = lblTxt.measureText(pl.name);
-            lblTempBox.set(ref.sx - tw * 0.5f - 4 * s, ref.sy - poiTs - 2 * s, ref.sx + tw * 0.5f + 4 * s, ref.sy + poiTs * 0.35f + 2 * s);
+            boolean named = pl.name.length() > 0;
+            if (named && !lblPlaceDone.add(pl.name)) continue;
+            if (pl.cat == 0) {   // como antes: solo el nombre
+                float tw = lblTxt.measureText(pl.name);
+                lblTempBox.set(ref.sx - tw * 0.5f - 4 * s, ref.sy - poiTs - 2 * s, ref.sx + tw * 0.5f + 4 * s, ref.sy + poiTs * 0.35f + 2 * s);
+                if (lblTempBox.left < minX || lblTempBox.top < minY || lblTempBox.right > maxX || lblTempBox.bottom > maxY) continue;
+                if (intersectsUsed(lblTempBox)) continue;
+                c.drawText(pl.name, ref.sx - tw * 0.5f, ref.sy, lblHalo);
+                c.drawText(pl.name, ref.sx - tw * 0.5f, ref.sy, lblTxt);
+                lblUsed.add(obtainUsedRect(lblTempBox.left, lblTempBox.top, lblTempBox.right, lblTempBox.bottom));
+                continue;
+            }
+            // StradaV1: icono redondo por tipo y, debajo, el nombre (si cabe)
+            lblTempBox.set(ref.sx - ir - 1 * s, ref.sy - ir - 1 * s, ref.sx + ir + 1 * s, ref.sy + ir + 1 * s);
             if (lblTempBox.left < minX || lblTempBox.top < minY || lblTempBox.right > maxX || lblTempBox.bottom > maxY) continue;
             if (intersectsUsed(lblTempBox)) continue;
-            c.drawText(pl.name, ref.sx - tw * 0.5f, ref.sy, lblHalo);
-            c.drawText(pl.name, ref.sx - tw * 0.5f, ref.sy, lblTxt);
+            drawPoiIcon(c, pl.cat, ref.sx, ref.sy, ir);
             lblUsed.add(obtainUsedRect(lblTempBox.left, lblTempBox.top, lblTempBox.right, lblTempBox.bottom));
+            if (!named) continue;
+            float tw = lblTxt.measureText(pl.name);
+            float ty = ref.sy + ir + poiTs + 1 * s;
+            lblTempBox.set(ref.sx - tw * 0.5f - 3 * s, ty - poiTs, ref.sx + tw * 0.5f + 3 * s, ty + poiTs * 0.35f);
+            if (lblTempBox.left < minX || lblTempBox.top < minY || lblTempBox.right > maxX || lblTempBox.bottom > maxY) continue;
+            if (intersectsUsed(lblTempBox)) continue;
+            lblTxt.setColor(poiTextColor(pl.cat, poiColor));
+            c.drawText(pl.name, ref.sx - tw * 0.5f, ty, lblHalo);
+            c.drawText(pl.name, ref.sx - tw * 0.5f, ty, lblTxt);
+            lblTxt.setColor(poiColor);
+            lblUsed.add(obtainUsedRect(lblTempBox.left, lblTempBox.top, lblTempBox.right, lblTempBox.bottom));
+        }
+    }
+
+    // ── StradaV1: iconos de sitios (gasolinera, comida, tienda, salud, parque, parking, otros) ──
+    private final Paint poiFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint poiInk = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path poiPath = new android.graphics.Path();
+    private final RectF poiRect = new RectF();
+
+    private static int poiBg(int cat) {
+        switch (cat) {
+            case OfflineMap.CAT_FUEL: return 0xFF1E88E5;     // azul
+            case OfflineMap.CAT_FOOD: return 0xFFF57C00;     // naranja
+            case OfflineMap.CAT_SHOP: return 0xFF8E24AA;     // morado
+            case OfflineMap.CAT_HEALTH: return 0xFF2E7D32;   // verde farmacia
+            case OfflineMap.CAT_PARK: return 0xFF43A047;     // verde parque
+            case OfflineMap.CAT_PARKING: return 0xFF3949AB;  // azul oscuro
+            default: return 0xFF757575;                      // gris
+        }
+    }
+
+    private static int poiTextColor(int cat, int fallback) {
+        if (cat == OfflineMap.CAT_PARK) return 0xFF2E7D32;
+        if (cat == OfflineMap.CAT_FOOD) return 0xFFC75B00;
+        if (cat == OfflineMap.CAT_SHOP) return 0xFF7B1FA2;
+        return fallback;
+    }
+
+    private void drawPoiIcon(Canvas c, int cat, float x, float y, float r) {
+        poiFill.setStyle(Paint.Style.FILL);
+        poiFill.setColor(0xFFFFFFFF);
+        c.drawCircle(x, y, r + 1.2f * s, poiFill);          // borde blanco
+        poiFill.setColor(poiBg(cat));
+        c.drawCircle(x, y, r, poiFill);
+        poiInk.setColor(0xFFFFFFFF);
+        poiInk.setStrokeCap(Paint.Cap.ROUND);
+        poiInk.setStrokeJoin(Paint.Join.ROUND);
+        float u = r / 7.5f;   // unidad: el icono se dibuja en una caja de ±5u
+        switch (cat) {
+            case OfflineMap.CAT_HEALTH: {   // cruz
+                poiInk.setStyle(Paint.Style.FILL);
+                c.drawRect(x - 1.4f * u, y - 4.5f * u, x + 1.4f * u, y + 4.5f * u, poiInk);
+                c.drawRect(x - 4.5f * u, y - 1.4f * u, x + 4.5f * u, y + 1.4f * u, poiInk);
+                break;
+            }
+            case OfflineMap.CAT_PARKING: {   // P
+                poiInk.setStyle(Paint.Style.FILL);
+                poiInk.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                poiInk.setTextSize(10.5f * u);
+                float tw = poiInk.measureText("P");
+                c.drawText("P", x - tw / 2, y + 3.8f * u, poiInk);
+                break;
+            }
+            case OfflineMap.CAT_FUEL: {   // surtidor
+                poiInk.setStyle(Paint.Style.FILL);
+                poiRect.set(x - 3.6f * u, y - 4.2f * u, x + 1.2f * u, y + 4.4f * u);
+                c.drawRoundRect(poiRect, 0.8f * u, 0.8f * u, poiInk);
+                poiFill.setColor(poiBg(cat));
+                c.drawRect(x - 2.6f * u, y - 3.2f * u, x + 0.2f * u, y - 1.0f * u, poiFill);
+                poiInk.setStyle(Paint.Style.STROKE);
+                poiInk.setStrokeWidth(1.1f * u);
+                poiPath.reset();
+                poiPath.moveTo(x + 1.2f * u, y - 2.0f * u);
+                poiPath.lineTo(x + 3.4f * u, y - 0.4f * u);
+                poiPath.lineTo(x + 3.4f * u, y + 2.6f * u);
+                c.drawPath(poiPath, poiInk);
+                break;
+            }
+            case OfflineMap.CAT_FOOD: {   // taza
+                poiInk.setStyle(Paint.Style.FILL);
+                poiPath.reset();
+                poiPath.moveTo(x - 4.0f * u, y - 2.6f * u);
+                poiPath.lineTo(x + 2.4f * u, y - 2.6f * u);
+                poiPath.lineTo(x + 1.6f * u, y + 3.2f * u);
+                poiPath.lineTo(x - 3.2f * u, y + 3.2f * u);
+                poiPath.close();
+                c.drawPath(poiPath, poiInk);
+                poiInk.setStyle(Paint.Style.STROKE);
+                poiInk.setStrokeWidth(1.1f * u);
+                c.drawCircle(x + 3.0f * u, y - 0.2f * u, 1.5f * u, poiInk);
+                c.drawLine(x - 4.2f * u, y + 4.3f * u, x + 2.6f * u, y + 4.3f * u, poiInk);
+                break;
+            }
+            case OfflineMap.CAT_SHOP: {   // carrito
+                poiInk.setStyle(Paint.Style.STROKE);
+                poiInk.setStrokeWidth(1.1f * u);
+                poiPath.reset();
+                poiPath.moveTo(x - 4.6f * u, y - 3.8f * u);
+                poiPath.lineTo(x - 3.2f * u, y - 3.8f * u);
+                poiPath.lineTo(x - 2.0f * u, y + 1.6f * u);
+                poiPath.lineTo(x + 3.4f * u, y + 1.6f * u);
+                poiPath.lineTo(x + 4.4f * u, y - 2.2f * u);
+                poiPath.lineTo(x - 2.8f * u, y - 2.2f * u);
+                c.drawPath(poiPath, poiInk);
+                poiInk.setStyle(Paint.Style.FILL);
+                c.drawCircle(x - 1.4f * u, y + 3.6f * u, 1.0f * u, poiInk);
+                c.drawCircle(x + 2.8f * u, y + 3.6f * u, 1.0f * u, poiInk);
+                break;
+            }
+            case OfflineMap.CAT_PARK: {   // árbol
+                poiInk.setStyle(Paint.Style.FILL);
+                c.drawCircle(x, y - 1.2f * u, 3.4f * u, poiInk);
+                c.drawRect(x - 0.7f * u, y + 1.5f * u, x + 0.7f * u, y + 4.6f * u, poiInk);
+                break;
+            }
+            default: {   // punto
+                poiInk.setStyle(Paint.Style.FILL);
+                c.drawCircle(x, y, 2.2f * u, poiInk);
+            }
         }
     }
 

@@ -375,6 +375,31 @@ public class OfflineMap {
     // ── 2.50 (PR #107 de small2cats, a prueba): nombres en la pantalla, siempre al derecho ──
     // Con «Nombres siempre al derecho» (LiveMapView.screenLabels) la tesela se dibuja sin nombres y se devuelven aparte,
     // en coordenadas de la tesela (0..1), para que LiveMapView los dibuje derechos al girar o inclinar el mapa.
+    // StradaV1: tipos de sitio con icono en el mapa
+    static final int CAT_FUEL = 1, CAT_FOOD = 2, CAT_SHOP = 3, CAT_HEALTH = 4, CAT_PARK = 5, CAT_PARKING = 6, CAT_OTHER = 7;
+
+    /** StradaV1: tipo de sitio de una etiqueta OSM (0 si no lleva icono). */
+    static int poiCat(String k, String v) {
+        if ("amenity".equals(k)) {
+            if ("fuel".equals(v) || "charging_station".equals(v)) return CAT_FUEL;
+            if ("cafe".equals(v) || "restaurant".equals(v) || "fast_food".equals(v) || "bar".equals(v) || "pub".equals(v) || "ice_cream".equals(v)) return CAT_FOOD;
+            if ("pharmacy".equals(v) || "hospital".equals(v) || "clinic".equals(v) || "doctors".equals(v)) return CAT_HEALTH;
+            if ("parking".equals(v)) return CAT_PARKING;
+            if ("bank".equals(v) || "school".equals(v) || "university".equals(v) || "college".equals(v) || "police".equals(v)
+                    || "cinema".equals(v) || "place_of_worship".equals(v) || "post_office".equals(v) || "townhall".equals(v)) return CAT_OTHER;
+        } else if ("shop".equals(k)) {
+            if ("supermarket".equals(v) || "convenience".equals(v) || "mall".equals(v) || "department_store".equals(v)
+                    || "bakery".equals(v) || "greengrocer".equals(v) || "butcher".equals(v)) return CAT_SHOP;
+            if ("chemist".equals(v)) return CAT_HEALTH;
+        } else if ("leisure".equals(k)) {
+            if ("park".equals(v) || "garden".equals(v) || "playground".equals(v)) return CAT_PARK;
+            if ("stadium".equals(v) || "sports_centre".equals(v)) return CAT_OTHER;
+        } else if ("tourism".equals(k)) {
+            if ("hotel".equals(v) || "attraction".equals(v) || "museum".equals(v) || "viewpoint".equals(v)) return CAT_OTHER;
+        }
+        return 0;
+    }
+
     static volatile boolean wantPois;   // también los POI principales (hospitales, gasolineras, parques…)
 
     static final class RoadLabel {
@@ -416,7 +441,9 @@ public class OfflineMap {
         final float x, y;    // coordenadas normalizadas [0..1] de la tesela
         final int rank;
         final boolean isPoi;
-        PlaceLabel(String name, float x, float y, int rank, boolean isPoi) { this.name = name; this.x = x; this.y = y; this.rank = rank; this.isPoi = isPoi; }
+        final int cat;       // StradaV1: tipo de sitio para el icono (CAT_*), 0 = sin icono
+        PlaceLabel(String name, float x, float y, int rank, boolean isPoi) { this(name, x, y, rank, isPoi, 0); }
+        PlaceLabel(String name, float x, float y, int rank, boolean isPoi, int cat) { this.name = name; this.x = x; this.y = y; this.rank = rank; this.isPoi = isPoi; this.cat = cat; }
     }
 
     static final class TileLabels {
@@ -488,7 +515,7 @@ public class OfflineMap {
             double la = tLat + b.svar() / 1e6, lo = tLon + b.svar() / 1e6;
             int sp = b.byte8();
             int nt = sp & 0x0f;
-            int rank = 0, poiRank = 0, poiMinZ = 0;
+            int rank = 0, poiRank = 0, poiMinZ = 0, cat = 0;
             boolean withPois = wantPois;
             for (int t = 0; t < nt; t++) {
                 int id = b.uvar();
@@ -504,6 +531,11 @@ public class OfflineMap {
                             : "neighbourhood".equals(v) || "quarter".equals(v) ? 2 : "hamlet".equals(v) ? 1 : 0;
                 } else if (withPois && rank == 0) {   // PR #107: POI principales (solo con los nombres al derecho)
                     String k = poiK[id], v = poiV[id];
+                    int pc = poiCat(k, v);   // StradaV1: icono por tipo; supermercados, farmacias, cafés y parkings desde 16
+                    if (pc != 0 && cat == 0) {
+                        cat = pc;
+                        if (poiMinZ == 0) poiMinZ = pc == CAT_FUEL ? 15 : 16;
+                    }
                     if (("amenity".equals(k) && ("hospital".equals(v) || "fuel".equals(v)
                             || "place_of_worship".equals(v) || "university".equals(v) || "college".equals(v)))
                             || ("shop".equals(k) && ("mall".equals(v) || "supermarket".equals(v)))
@@ -527,8 +559,10 @@ public class OfflineMap {
             if (rank > 0 && name != null) {
                 int minZ = rank >= 4 ? 0 : rank == 3 ? 13 : 15;
                 if (z >= minZ) out.places.add(new Object[]{name, (float) ((lonX(lo, z) - x) * size), (float) ((latY(la, z) - y) * size), rank});
-            } else if (name != null && poiMinZ > 0 && z >= poiMinZ) {
-                out.places.add(new Object[]{name, (float) ((lonX(lo, z) - x) * size), (float) ((latY(la, z) - y) * size), poiRank, Boolean.TRUE});
+            } else if ((name != null || cat == CAT_FUEL || cat == CAT_HEALTH || cat == CAT_PARKING || cat == CAT_SHOP)
+                    && poiMinZ > 0 && z >= poiMinZ) {
+                // StradaV1: también sin nombre (farmacia, gasolinera…): solo el icono
+                out.places.add(new Object[]{name != null ? name : "", (float) ((lonX(lo, z) - x) * size), (float) ((latY(la, z) - y) * size), poiRank, Boolean.TRUE, cat});
             }
         }
         if (b.p > firstWay) return;
@@ -918,7 +952,8 @@ public class OfflineMap {
             float px = (Float) pl[1], py = (Float) pl[2];
             if (px < 0f || px >= size || py < 0f || py >= size) continue;
             boolean isPoi = pl.length > 4 && Boolean.TRUE.equals(pl[4]);
-            placeList.add(new PlaceLabel((String) pl[0], px * inv, py * inv, (Integer) pl[3], isPoi));
+            int pcat = pl.length > 5 ? (Integer) pl[5] : 0;
+            placeList.add(new PlaceLabel((String) pl[0], px * inv, py * inv, (Integer) pl[3], isPoi, pcat));
         }
         if (z >= 15) {
             float minSpan = 0.08f * size;
@@ -935,7 +970,7 @@ public class OfflineMap {
                 }
                 if (maxx - minx < minSpan && maxy - miny < minSpan) continue;
                 float cx = (minx + maxx) * 0.5f, cy = (miny + maxy) * 0.5f;
-                if (cx >= 0f && cx < size && cy >= 0f && cy < size) placeList.add(new PlaceLabel(w.name, cx * inv, cy * inv, 1, true));
+                if (cx >= 0f && cx < size && cy >= 0f && cy < size) placeList.add(new PlaceLabel(w.name, cx * inv, cy * inv, 1, true, CAT_PARK));
             }
         }
         Collections.sort(placeList, new Comparator<PlaceLabel>() {

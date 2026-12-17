@@ -16791,7 +16791,7 @@ public class Main extends Activity {
                 }});
             // 2.50: PR #107 de small2cats, a prueba (apagado de fábrica): el Diagnóstico del mapa dice cuánto cuesta por cuadro
             toggle(off, "Nombres siempre al derecho", "Calles, barrios y lugares se leen derechos al girar o inclinar el mapa. Si la pantalla va lenta, apágalo",
-                prefs.getBoolean("map_upright_names", false), new IntCb() { public void on(int i) {
+                prefs.getBoolean("map_upright_names", true), new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("map_upright_names", i == 1).apply(); LiveMapView.setScreenLabels(i == 1);
                     showSettings(settingsCat);
                 }});
