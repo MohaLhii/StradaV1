@@ -238,7 +238,7 @@ public class LiveMapView extends View {
     private double aLat, aLon, dLat = Double.NaN, dLon = Double.NaN;
     private float aBr, dBr = Float.NaN;
     private long aStart, aDur = 1, lastFixAt;
-    private int zoom = 16;
+    private int zoom = 17;
     private int netErrors;
 
     // Zoom suave (en «Seguir»): «zoom» es el nivel al que se va; zv es el que se ve, que llega a él en ZOOM_MS (antes
@@ -963,6 +963,9 @@ public class LiveMapView extends View {
             far = kmh > 65 ? 15 : kmh > 30 ? 16 : 17;    // lo más lejos (con el margen); entre los dos, se queda
         }
         near += zoomBias; far += zoomBias;
+        // StradaV1: mapa un nivel más cerca que en StradaOS (sin pasar del máximo del mapa)
+        int mz = maxZoom();
+        near = Math.min(mz, near + 1); far = Math.min(mz, far + 1);
         return Math.max(far, Math.min(zoom, near));
     }
 
@@ -1108,7 +1111,7 @@ public class LiveMapView extends View {
         holdLow = false;   // con «Abajo», el carro baja ahora, al volver a seguirlo
         if (exploring) follow();
         userZoom = false;
-        zoomTo(hasFix() ? autoLevel(lastKmh) : 16, true);
+        zoomTo(hasFix() ? autoLevel(lastKmh) : 17, true);
     }
 
     /** true si la vista sigue al carro con el zoom según la velocidad (ni explorando ni con zoom a mano). */
