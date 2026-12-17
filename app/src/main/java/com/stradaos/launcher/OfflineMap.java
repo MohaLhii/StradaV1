@@ -1663,7 +1663,7 @@ public class OfflineMap {
                     if (id < 0 || id >= wayK.length) return;
                     tagIds[t] = id;
                 }
-                String hw = null; int ow = 0; boolean blocked = false, rb = false, toll = false;
+                String hw = null; int ow = 0; boolean blocked = false, rb = false, toll = false, owNo = false;
                 short maxSp = 0;
                 for (int t = 0; t < nt; t++) {
                     int tid = tagIds[t];
@@ -1671,7 +1671,10 @@ public class OfflineMap {
                     boolean want = "maxspeed".equals(k) || "maxspeed:forward".equals(k) || "toll".equals(k);
                     String val = readTagVar(blk, v, k, want);
                     if ("highway".equals(k)) hw = v;
-                    else if ("oneway".equals(k)) ow = "-1".equals(v) ? -1 : "yes".equals(v) ? 1 : 0;
+                    else if ("oneway".equals(k)) {
+                        ow = "-1".equals(v) ? -1 : ("yes".equals(v) || "true".equals(v) || "1".equals(v)) ? 1 : 0;
+                        if ("no".equals(v)) owNo = true;
+                    }
                     else if ("junction".equals(k) && ("roundabout".equals(v) || "circular".equals(v))) rb = true;
                     else if (("motor_vehicle".equals(k) || "access".equals(k)) && ("no".equals(v) || "private".equals(v))) blocked = true;
                     else if ("toll".equals(k)) {
@@ -1696,6 +1699,35 @@ public class OfflineMap {
                 if ((fb & 0x10) != 0) { blk.svar(); blk.svar(); }
                 int bc = (fb & 0x08) != 0 ? blk.uvar() : 1;
                 boolean dd = (fb & 0x04) != 0;
+                // StradaV1: una vía cerrada y pequeña (anillo de < 150 m) es una rotonda aunque el mapa no lo diga
+                int ringDir = 0;   // 1: el anillo está dibujado en sentido antihorario (el de circulación en España), -1 al revés
+                if (!rb && ow == 0 && !owNo && !"service".equals(hw) && !"track".equals(hw)) {
+                    int save = blk.p;
+                    try {
+                        int nc0 = blk.uvar();
+                        if (nc0 >= 1) {
+                            int nn0 = blk.uvar();
+                            double la = tLat + blk.svar() / 1e6, lo = tLon + blk.svar() / 1e6, la0 = la, lo0 = lo;
+                            double mnA = la, mxA = la, mnO = lo, mxO = lo, dla = 0, dlo = 0, area = 0, pla = la, plo = lo;
+                            for (int q = 1; q < nn0; q++) {
+                                double a = blk.svar() / 1e6, o2 = blk.svar() / 1e6;
+                                if (dd) { dla += a; dlo += o2; la += dla; lo += dlo; } else { la += a; lo += o2; }
+                                mnA = Math.min(mnA, la); mxA = Math.max(mxA, la); mnO = Math.min(mnO, lo); mxO = Math.max(mxO, lo);
+                                area += (plo - lo0) * (la - la0) - (lo - lo0) * (pla - la0);
+                                pla = la; plo = lo;
+                            }
+                            if (nn0 >= 5 && distM(la0, lo0, la, lo) < 3 && distM(mnA, mnO, mxA, mxO) < 250) {
+                                rb = true;
+                                ringDir = area >= 0 ? 1 : -1;
+                            }
+                        }
+                    } catch (Throwable ignored) { }
+                    blk.p = save;
+                }
+                // StradaV1: las rotondas y las autopistas son de un solo sentido aunque no lleven «oneway»
+                // (antes la ruta podía mandar a tomar la rotonda al revés)
+                if (ringDir != 0) ow = ringDir;   // anillo sin etiquetas: siempre en sentido antihorario
+                else if (ow == 0 && !owNo && (rb || "motorway".equals(hw) || "motorway_link".equals(hw))) ow = 1;
                 for (int k = 0; k < bc; k++) {
                     int nc = blk.uvar();
                     for (int c = 0; c < nc; c++) {

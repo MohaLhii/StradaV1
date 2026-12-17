@@ -161,6 +161,9 @@ public class Main extends Activity {
     private View mapTagBox, navSearchBtn, navHud, navLaneBox, topNavPill;
     private Nav.ManeuverView navTurnIc, topNavIc;
     private Nav.LaneStripView navLaneView;
+    private Nav.ManeuverView v1NextIc;   // StradaV1: maniobra siguiente en el cartel grande
+    private TextView v1NextTv;
+    private View v1NextBox;
     private TextView navDistTv, navStepTv, navEtaTv, speedSignTv, camBadgeTv, topNavDistTv;
     private final List<Nav.Place> pendingStops = new ArrayList<Nav.Place>();
     private LiveMapView liveMap;
@@ -4263,6 +4266,7 @@ public class Main extends Activity {
             if (navLaneBox != null) navLaneBox.setVisibility(View.GONE);
             paintLimitSign();   // 2.48: el límite de la vía también se ve sin ruta
             if (camBadgeTv != null) camBadgeTv.setVisibility(View.GONE);
+            if (crPill != null && !v1Idle && crPill.getVisibility() == View.GONE) crPill.setVisibility(View.VISIBLE);
             mapTagBox.setVisibility(View.VISIBLE);
             return;
         }
@@ -4283,7 +4287,7 @@ public class Main extends Activity {
         }
         if (navLaneBox != null && navLaneView != null) {
             // guía de carriles: para una próxima versión (opcional, sin ajuste todavía)
-            if (prefs.getBoolean("nav_lanes", false) && st != null && st.lanes != null && st.lanes.length > 0 && Nav.distToStepM <= 1200) {
+            if (prefs.getBoolean("nav_lanes", true) && st != null && st.lanes != null && st.lanes.length > 0 && Nav.distToStepM <= 1200) {
                 navLaneView.setLanes(st.lanes);
                 navLaneBox.setVisibility(View.VISIBLE);
             } else {
@@ -4299,6 +4303,7 @@ public class Main extends Activity {
                 camBadgeTv.setVisibility(View.GONE);
             }
         }
+        v1NavExtras(r, mph);
         String stepTxt = st != null && st.instruction != null ? I18n.t(st.instruction) : (r.destName != null ? r.destName : "");
         if (Nav.rerouting) {
             if (navDistTv != null) navDistTv.setText(I18n.t("Recalculando…"));
@@ -4309,6 +4314,42 @@ public class Main extends Activity {
         } else {
             if (navDistTv != null) navDistTv.setText(Nav.fmtStepDist(Nav.distToStepM, mph));
             if (navStepTv != null) navStepTv.setText(stepTxt);
+        }
+    }
+
+    /** StradaV1: «Llegada 19:42 · 23 min · 18 km», la maniobra siguiente y el radar a menos de 1 km. */
+    private void v1NavExtras(Nav.Route r, boolean mph) {
+        if (crPill != null) crPill.setVisibility(View.GONE);   // el cartel ocupa toda la parte de arriba
+        if (navEtaTv != null && v1NextBox != null) {
+            long min = Math.max(1, Math.round(Nav.remDurS / 60.0));
+            String t = min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min";
+            String eta = "Llegada " + Nav.fmtClockEta(this, Nav.remDurS) + "  ·  " + t + "  ·  " + Nav.fmtStepDist(Nav.remDistM, mph);
+            int dMin = (int) Math.round(Nav.trafficDelayS / 60.0);
+            if (dMin >= 1) eta += "  (+" + dMin + " min)";
+            navEtaTv.setText(eta);
+            navEtaTv.setTextColor(dMin >= 8 ? RED : dMin >= 1 ? 0xFFF5A623 : 0xFFFFFFFF);
+        }
+        if (v1NextBox != null) {
+            int i = Nav.curStepIdx;
+            boolean has = r.steps.size() > i + 1 && r.stepPtIdx != null && r.stepPtIdx.length > i + 1 && r.cumDistM != null;
+            if (has) {
+                Nav.Step nx = r.steps.get(i + 1);
+                double gap = r.cumDistM[r.stepPtIdx[i + 1]] - r.cumDistM[r.stepPtIdx[i]];
+                v1NextIc.setIcon(nx.icon);
+                v1NextTv.setText(Nav.fmtStepDist(Math.max(0, gap), mph));
+                v1NextBox.setVisibility(View.VISIBLE);
+            } else v1NextBox.setVisibility(View.GONE);
+        }
+        if (camBadgeTv != null) {   // radar: el de la ruta o el de la lista de España (avisos del camino)
+            String txt = null;
+            RoadInfo.Poi a = RoadInfo.current();
+            if (a != null && a.type == RoadInfo.CAM && RoadInfo.alertDist <= 1000) {
+                txt = "📸 Radar" + (a.sp > 0 ? " " + a.sp : "") + " · " + Nav.fmtStepDist(RoadInfo.alertDist, mph);
+            } else if (Nav.nearbyCamera != null && Nav.nearbyCameraDistM >= 0 && Nav.nearbyCameraDistM <= 1000) {
+                txt = "📸 Radar · " + Nav.fmtStepDist(Nav.nearbyCameraDistM, mph);
+            }
+            camBadgeTv.setVisibility(txt != null ? View.VISIBLE : View.GONE);
+            if (txt != null) camBadgeTv.setText(txt);
         }
     }
 
@@ -7915,66 +7956,97 @@ public class Main extends Activity {
 
     /** Arriba a la izquierda de lo libre: la guía (verde) con el tiempo debajo o, sin ruta, «Ir a…». */
     private void crBuildNav() {
+        // StradaV1: cartel grande de cristal oscuro a lo ancho de la parte de arriba: flecha y distancia grandes,
+        // calle o salida, la maniobra siguiente, carriles, llegada · tiempo · km y el radar a menos de 1 km
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setClipChildren(false);
-        Cristal.Glass card = new Cristal.Glass(this, s, 24, false, Cristal.NAV, crStage);
+        Cristal.Glass card = new Cristal.Glass(this, s, 24, false, 0xC20D1117, crStage);
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setPadding((int) (16 * s), (int) (12 * s), (int) (12 * s), (int) (10 * s));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding((int) (14 * s), (int) (12 * s), (int) (14 * s), (int) (12 * s));
         navTurnIc = new Nav.ManeuverView(this);
-        row.addView(navTurnIc, new LinearLayout.LayoutParams((int) (44 * s), (int) (44 * s)));
+        row.addView(navTurnIc, new LinearLayout.LayoutParams((int) (70 * s), (int) (70 * s)));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding((int) (12 * s), 0, 0, 0);
-        navDistTv = tv("", 25, 0xFFFFFFFF, true);
+        col.setPadding((int) (16 * s), 0, (int) (8 * s), 0);
+        navDistTv = tv("", 38, 0xFFFFFFFF, true);
         navDistTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        navStepTv = tv("", 14, 0xEBFFFFFF, true);
+        navStepTv = tv("", 18, 0xF2FFFFFF, true);
         navStepTv.setSingleLine(false);
         navStepTv.setMaxLines(2);
-        navStepTv.setPadding(0, (int) (3 * s), 0, 0);
+        navStepTv.setPadding(0, (int) (2 * s), 0, 0);
         col.addView(navDistTv);
         col.addView(navStepTv);
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
-        card.addView(row, new FrameLayout.LayoutParams(-1, -2));
-        box.addView(card, new LinearLayout.LayoutParams(-1, -2));
-        card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openNavMenu(); } });
-        Cristal.Glass eta = crGlass(17).flat();
-        LinearLayout er = new LinearLayout(this);
-        er.setGravity(Gravity.CENTER_VERTICAL);
-        er.setPadding((int) (13 * s), 0, (int) (4 * s), 0);
-        navEtaTv = crTv("", 13, false, true);
-        er.addView(navEtaTv, new LinearLayout.LayoutParams(-2, -2));
-        TextView stop = crTv("✕", 13, true, true);
+        // la maniobra siguiente, pequeña a la derecha
+        LinearLayout nx = new LinearLayout(this);
+        nx.setOrientation(LinearLayout.VERTICAL);
+        nx.setGravity(Gravity.CENTER_HORIZONTAL);
+        nx.setPadding((int) (12 * s), (int) (6 * s), (int) (12 * s), (int) (6 * s));
+        GradientDrawable nxb = new GradientDrawable();
+        nxb.setColor(0x1FFFFFFF); nxb.setCornerRadius(14 * s);
+        nx.setBackground(nxb);
+        TextView nxl = tv("Luego", 11, 0xB3FFFFFF, true);
+        nx.addView(nxl);
+        v1NextIc = new Nav.ManeuverView(this);
+        nx.addView(v1NextIc, new LinearLayout.LayoutParams((int) (32 * s), (int) (32 * s)));
+        v1NextTv = tv("", 13, 0xFFFFFFFF, true);
+        v1NextTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        nx.addView(v1NextTv);
+        v1NextBox = nx;
+        row.addView(nx, new LinearLayout.LayoutParams(-2, -2));
+        inner.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        // carriles (si la ruta los trae)
+        navLaneView = new Nav.LaneStripView(this);
+        LinearLayout lanes = new LinearLayout(this);
+        lanes.setGravity(Gravity.CENTER);
+        lanes.addView(navLaneView, new LinearLayout.LayoutParams(-1, (int) (40 * s)));
+        LinearLayout.LayoutParams lnp = new LinearLayout.LayoutParams(-1, -2);
+        lnp.topMargin = (int) (8 * s);
+        inner.addView(lanes, lnp);
+        navLaneBox = lanes;
+        lanes.setVisibility(View.GONE);
+        // llegada · tiempo · km  |  radar  |  ✕
+        LinearLayout info = new LinearLayout(this);
+        info.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable ib = new GradientDrawable();
+        ib.setColor(0x14FFFFFF); ib.setCornerRadius(12 * s);
+        info.setBackground(ib);
+        info.setPadding((int) (12 * s), 0, 0, 0);
+        navEtaTv = tv("", 16, 0xFFFFFFFF, true);
+        navEtaTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        navEtaTv.setSingleLine(true);
+        info.addView(navEtaTv, new LinearLayout.LayoutParams(0, -2, 1f));
+        camBadgeTv = tv("", 14, Color.WHITE, true);
+        camBadgeTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        camBadgeTv.setBackground(round(0xFFD92B2B, 12));
+        camBadgeTv.setPadding((int) (10 * s), (int) (4 * s), (int) (10 * s), (int) (4 * s));
+        camBadgeTv.setVisibility(View.GONE);
+        info.addView(camBadgeTv, new LinearLayout.LayoutParams(-2, -2));
+        TextView stop = tv("✕", 17, 0xFFFFFFFF, true);
         stop.setGravity(Gravity.CENTER);
         stop.setContentDescription(I18n.t("Detener navegación"));
-        er.addView(stop, new LinearLayout.LayoutParams((int) (38 * s), -1));
-        eta.addView(er, new FrameLayout.LayoutParams(-2, -1));
-        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-2, (int) (34 * s));
-        elp.topMargin = (int) (8 * s);
-        box.addView(eta, elp);
-        navEtaTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            boolean clock = !prefs.getBoolean("nav_eta_clock", false);
-            prefs.edit().putBoolean("nav_eta_clock", clock).apply();
-            updateNavHud();
-            toast(clock ? "Mostrando hora de llegada" : "Mostrando tiempo restante");
-        }});
+        info.addView(stop, new LinearLayout.LayoutParams((int) (46 * s), (int) (38 * s)));
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, (int) (38 * s));
+        ip.topMargin = (int) (8 * s);
+        inner.addView(info, ip);
+        card.addView(inner, new FrameLayout.LayoutParams(-1, -2));
+        box.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openNavMenu(); } });
+        navEtaTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openNavMenu(); } });
         stop.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { stopInternalNav(); } });
-        navHud = box;
-        crNavBox = box;
-        navLaneBox = null; navLaneView = null; speedSignTv = null;
-        camBadgeTv = tv("", 12, Color.WHITE, true);
-        camBadgeTv.setBackground(round(0xFFD92B2B, 12));
-        camBadgeTv.setPadding((int) (10 * s), (int) (5 * s), (int) (10 * s), (int) (5 * s));
-        camBadgeTv.setVisibility(View.GONE);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-        clp.topMargin = (int) (8 * s);
-        box.addView(camBadgeTv, clp);
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams((int) (crNavW * s), -2);
+        speedSignTv = null;
+        float navW = vertical ? crNavW : Math.max(crNavW, crEdgeR - crEdgeL - 4);
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams((int) (navW * s), -2);
         blp.gravity = Gravity.TOP | Gravity.LEFT;
         blp.topMargin = (int) ((vertical ? 16 : CR_M) * s);
         board.addView(box, blp);
         box.setVisibility(View.GONE);
+        navHud = box;
+        crNavBox = box;
 
         Cristal.Glass search = crGlass(23);
         LinearLayout sr = new LinearLayout(this);

@@ -315,6 +315,7 @@ final class RoadInfo {
             case TOLL: return clamp(ms * 25, 300, 1200);
             case BUMP: return clamp(ms * 7, 70, 220);
             case TUNNEL: return clamp(ms * 10, 120, 500);
+            case CAM: return 1000;   // StradaV1: los radares, a 1 km
             default: return clamp(ms * 12, 150, 600);
         }
     }
