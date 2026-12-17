@@ -750,7 +750,8 @@ public class Nav {
 
                 List<Route> routes = null;
                 String err = null;
-                boolean offlineMode = !hasNetwork(app) || LiveMapView.isOffline();
+                // StradaV1: primero la ruta con el mapa descargado; internet solo si el mapa no llega
+                boolean offlineMode = !hasNetwork(app) || LiveMapView.isOffline() || (sp != null && sp.getBoolean("v1_nav_offline", true));
 
                 if (offlineMode) {
                     routes = routeFromOfflineList(lat1, lon1, stopsCopy, avoidTolls, avoidHighways);

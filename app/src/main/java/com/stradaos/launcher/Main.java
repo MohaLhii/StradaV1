@@ -1715,6 +1715,9 @@ public class Main extends Activity {
                 .putInt("dock_count", 4).putString("dock_0", "fn:carplay").putString("dock_1", "fn:obd")
                 .putString("dock_2", "fn:carset").apply();
         }
+        if (!prefs.getBoolean("v1_init6", false)) {   // StradaV1: navegador propio con el mapa descargado (no Waze)
+            prefs.edit().putBoolean("v1_init6", true).putString("nav_app", "internal").putBoolean("nav_speed_cams", true).apply();
+        }
         if (!prefs.getBoolean("v1_init5", false)) {   // StradaV1: avisos de radares encendidos de fábrica
             prefs.edit().putBoolean("v1_init5", true).putBoolean("road_alerts", true).putBoolean("ra_cam", true).apply();
         }
