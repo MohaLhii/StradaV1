@@ -1738,6 +1738,11 @@ public class Main extends Activity {
             prefs.edit().putBoolean("v1_init9", true).putInt("dock_count", 3).putString("dock_0", "fn:carplay")
                 .putString("dock_1", "fn:obd").putString("dock_2", "fn:carset").apply();
         }
+        if (!prefs.getBoolean("v1_init10", false)) {   // StradaV1: el mínimo son 4 botones: el 4.º es «Apps», que ya va fijo abajo
+            prefs.edit().putBoolean("v1_init10", true).putInt("dock_count", 4).putString("dock_0", "fn:carplay")
+                .putString("dock_1", "fn:obd").putString("dock_2", "fn:carset").putString("dock_3", "fn:apps").apply();
+        }
+        dockCount = Math.max(4, Math.min(10, prefs.getInt("dock_count", 7)));
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
         premium = premiumActive();
         Prem.style = premium ? prefs.getString("premium_theme", Aurora.ID) : Aurora.ID;
