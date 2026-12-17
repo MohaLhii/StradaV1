@@ -1155,6 +1155,9 @@ public class LiveMapView extends View {
     private int viewN = 1;
     private float viewTs = 1, viewCx, viewCy = -1, viewBr, viewPinch = 1f, viewPX, viewPY;
     private boolean viewRot;
+    /** StradaV1 (brújula): cuánto está girado el mapa (0 = norte arriba) y hacia dónde va el carro. */
+    float viewBearing() { return viewRot ? viewBr : 0; }
+    float carBearing() { return Float.isNaN(dBr) ? 0 : dBr; }
     // alfiler del punto elegido (mientras se pregunta si navegar hasta allí)
     private double pinLat = Double.NaN, pinLon;
     private final Paint pinPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

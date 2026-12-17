@@ -13,7 +13,9 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -2528,6 +2530,7 @@ public class Main extends Activity {
 
     private void updateOilBadge() {
         startOdo();
+        v1RenderOil();
         renderFaroMaint();
         // 2.20: con mantenimientos propios, el recuadro y la barra de arriba muestran el más próximo
         int ni = nearestMaint();
@@ -7651,6 +7654,7 @@ public class Main extends Activity {
         crArrows();
         crApply(crPlaces(crRight(), crHid));
         if (liveMap != null) liveMap.setFloating(crNavBox, crSearch, crPill, crCtl, crStripBox, crObdBox, crPanel, crHandle);
+        v1BuildHud();
         crRenderWx();
         crRenderMaint();
         crRenderApps();
@@ -7658,6 +7662,64 @@ public class Main extends Activity {
         updateOilBadge();
         updateNavHud();
         updateMapTag();
+    }
+
+    // ───────────────────────── StradaV1: brújula y km desde el cambio de aceite ─────────────────────────
+    private View v1Hud;
+    private TextView v1OilTv;
+
+    /** Abajo a la izquierda de lo libre: una brújula transparente y, al lado, los km desde el último cambio de aceite. */
+    private void v1BuildHud() {
+        v1Hud = null; v1OilTv = null;
+        if (vertical) return;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        final View compass = new View(this) {
+            final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), red = new Paint(Paint.ANTI_ALIAS_FLAG),
+                wht = new Paint(Paint.ANTI_ALIAS_FLAG), txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final android.graphics.Path p = new android.graphics.Path();
+            @Override protected void onDraw(Canvas c) {
+                float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 2 * s;
+                ring.setStyle(Paint.Style.FILL); ring.setColor(LIGHT ? 0x40FFFFFF : 0x40000000);
+                c.drawCircle(cx, cy, r, ring);
+                ring.setStyle(Paint.Style.STROKE); ring.setStrokeWidth(1.5f * s); ring.setColor(LIGHT ? 0x80000000 : 0x80FFFFFF);
+                c.drawCircle(cx, cy, r, ring);
+                float rot = liveMap != null ? -liveMap.viewBearing() : 0;
+                c.save();
+                c.rotate(rot, cx, cy);
+                red.setColor(0xFFE53935); wht.setColor(LIGHT ? 0xFF555555 : 0xFFDDDDDD);
+                float nw = r * 0.28f, nl = r * 0.78f;
+                p.reset(); p.moveTo(cx, cy - nl); p.lineTo(cx + nw, cy); p.lineTo(cx - nw, cy); p.close(); c.drawPath(p, red);
+                p.reset(); p.moveTo(cx, cy + nl); p.lineTo(cx + nw, cy); p.lineTo(cx - nw, cy); p.close(); c.drawPath(p, wht);
+                txt.setColor(0xFFE53935); txt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); txt.setTextSize(r * 0.42f);
+                txt.setTextAlign(Paint.Align.CENTER);
+                c.restore();
+                postInvalidateDelayed(250);
+            }
+        };
+        compass.setAlpha(0.85f);
+        row.addView(compass, new LinearLayout.LayoutParams((int) (46 * s), (int) (46 * s)));
+        v1OilTv = crTv("", 13, false, true);
+        v1OilTv.setShadowLayer(3 * s, 0, 0, LIGHT ? 0xCCFFFFFF : 0xCC000000);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-2, -2);
+        olp.leftMargin = (int) (10 * s);
+        row.addView(v1OilTv, olp);
+        v1OilTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { badgeMenu(); } });
+        place(board, row, 0, boardH - CR_M - 46 - 4, 260, 50);
+        row.setTranslationX(crEdgeL * s);
+        v1Hud = row;
+        v1RenderOil();
+    }
+
+    /** «Aceite: 3.240 km» desde el último cambio (o «configurar»). */
+    private void v1RenderOil() {
+        if (v1OilTv == null) return;
+        if (!oilOn()) { v1OilTv.setText(I18n.t("Aceite: configurar")); return; }
+        float since = Math.max(0, odoKm() - prefs.getFloat("oil_last_km", 0));
+        float left = oilNextKm() - odoKm();
+        v1OilTv.setText("Aceite: " + fmtDist(since) + (Math.round(toUnit(left)) <= 0 ? "  ¡cambiar!" : ""));
+        v1OilTv.setTextColor(Math.round(toUnit(left)) <= 0 ? RED : Cristal.text(LIGHT));
     }
 
     /** Arriba a la izquierda de lo libre: la guía (verde) con el tiempo debajo o, sin ruta, «Ir a…». */
