@@ -597,6 +597,13 @@ public class Main extends Activity {
             if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) { idleSwallow = false; idleReset(); }
             return true;
         }
+        // StradaV1: con todo escondido (2 min sin tocar), el primer toque solo lo vuelve a mostrar
+        if (v1Idle || v1Swallow) {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) { v1Wake(); v1Swallow = true; }
+            if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) v1Swallow = false;
+            return true;
+        }
+        if (e.getAction() == MotionEvent.ACTION_DOWN) v1Wake();
         if (e.getAction() == MotionEvent.ACTION_DOWN) idleReset();
         if (SDK >= 29 && e.getAction() == MotionEvent.ACTION_DOWN) winStill(e);
         if (winShown && SDK < 29) {
@@ -7663,6 +7670,8 @@ public class Main extends Activity {
         crApply(crPlaces(crRight(), crHid));
         if (liveMap != null) liveMap.setFloating(crNavBox, crSearch, crPill, crCtl, crStripBox, crObdBox, crPanel, crHandle);
         v1BuildHud();
+        v1Idle = false;
+        v1Wake();
         crRenderWx();
         crRenderMaint();
         crRenderApps();
@@ -7670,6 +7679,44 @@ public class Main extends Activity {
         updateOilBadge();
         updateNavHud();
         updateMapTag();
+    }
+
+    // ───────────────────────── StradaV1: tras 2 min sin tocar, solo el mapa ─────────────────────────
+    private static final long V1_IDLE_MS = 2 * 60 * 1000;
+    private View v1Rail;
+    private boolean v1Idle, v1Swallow;
+
+    /** Lo que flota sobre el mapa (la guía de la ruta, si hay, se queda a la vista). */
+    private View[] v1Floating() {
+        return new View[]{v1Rail, crSearch, crPill, crCtl, crStripBox, crObdBox, crHandle, v1Hud,
+            Nav.active != null ? null : crNavBox};
+    }
+
+    private final Runnable v1IdleRun = new Runnable() { public void run() {
+        if (!(premium && Prem.cristal()) || v1Rail == null) return;
+        v1Idle = true;
+        for (final View v : v1Floating()) {
+            if (v == null || v.getVisibility() != View.VISIBLE) continue;
+            v.animate().alpha(0f).setDuration(600).withEndAction(new Runnable() { public void run() {
+                if (v1Idle) { v.setVisibility(View.INVISIBLE); v.setTag(R_V1_HID, Boolean.TRUE); }
+            }}).start();
+        }
+    }};
+    private static final int R_V1_HID = 0x7f0f1a01;
+
+    /** Vuelve a mostrar todo y cuenta otros 2 minutos. */
+    private void v1Wake() {
+        h.removeCallbacks(v1IdleRun);
+        if (v1Idle) {
+            v1Idle = false;
+            for (View v : v1Floating()) {
+                if (v == null) continue;
+                v.animate().cancel();
+                if (Boolean.TRUE.equals(v.getTag(R_V1_HID))) { v.setTag(R_V1_HID, null); v.setVisibility(View.VISIBLE); }
+                if (v.getVisibility() == View.VISIBLE) v.animate().alpha(1f).setDuration(250).start();
+            }
+        }
+        if (premium && Prem.cristal()) h.postDelayed(v1IdleRun, V1_IDLE_MS);
     }
 
     // ───────────────────────── StradaV1: brújula y km desde el cambio de aceite ─────────────────────────
@@ -7971,6 +8018,7 @@ public class Main extends Activity {
     private void crBuildRail() {
         Cristal.Glass g = crGlass(33);
         place(board, g, crRailX, crDockY, crRailW, crDockH);
+        v1Rail = g;
         g.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { } });   // lo que cae en la barra no llega al mapa
         float isz = Math.min(vertical ? 58 : 52, (vertical ? 52 : 46) * cardsIconK());
         // hora
