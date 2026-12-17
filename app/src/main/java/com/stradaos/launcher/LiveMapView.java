@@ -963,7 +963,7 @@ public class LiveMapView extends View {
             far = kmh > 65 ? 15 : kmh > 30 ? 16 : 17;    // lo más lejos (con el margen); entre los dos, se queda
         }
         near += zoomBias; far += zoomBias;
-        // StradaV1: mapa un nivel más cerca que en StradaOS (sin pasar del máximo del mapa)
+        // StradaV1 (Golf VII): mapa un nivel más cerca que en StradaOS (sin pasar del máximo del mapa)
         int mz = maxZoom();
         near = Math.min(mz, near + 1); far = Math.min(mz, far + 1);
         return Math.max(far, Math.min(zoom, near));
