@@ -8217,12 +8217,12 @@ public class Main extends Activity {
             place(g, line, crRailW / 2 - 13, 62, 26, 1);
             a0 = 72; avail = crDockH - a0 - 2 * 56 - 16;
         }
-        float step = Math.min(isz + 12, avail / n);
+        float step = Math.min(vertical ? isz + 12 : isz + 24, avail / n);   // StradaV1: sitio para el nombre
         boolean roll = step < 44;
         if (roll) step = 48;
         float is = Math.min(isz, step - 6);
         // StradaV1: con el nombre debajo de cada botón (en horizontal), para saber qué hace cada uno
-        final boolean v1Lbl = !vertical && !roll && step >= 58;
+        final boolean v1Lbl = !vertical && !roll && step >= 50;
         if (v1Lbl) is = Math.min(is, step - 20);
         for (int k = 0; k < n; k++) {
             final int i = k == 0 ? -1 : idx.get(k - 1);
