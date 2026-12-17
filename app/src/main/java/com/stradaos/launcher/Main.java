@@ -1702,7 +1702,9 @@ public class Main extends Activity {
         dockLabels = prefs.getBoolean("dock_labels", true);
         // StradaV1: la primera vez, el mapa a pantalla completa (tema Cristal) con el panel grande escondido
         if (!prefs.getBoolean("v1_init", false)) {
-            prefs.edit().putBoolean("v1_init", true).putString("premium_theme", Cristal.ID).putBoolean("cr_hidden", true).apply();
+            prefs.edit().putBoolean("v1_init", true).putString("premium_theme", Cristal.ID).putBoolean("cr_hidden", true)
+                .putInt("dock_count", 4).putString("dock_0", "fn:carplay").putString("dock_1", "fn:obd")
+                .putString("dock_2", "fn:carset").apply();
         }
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
         premium = premiumActive();
@@ -4443,6 +4445,7 @@ public class Main extends Activity {
         {"carplay", "CarPlay", "phone_iphone"}, {"web", "Navegador web", "public"}, {"files", "Archivos", "folder"},
         {"nav_home", "Ir a Casa", "location_on"}, {"nav_work", "Ir a Trabajo", "directions_car"},
         {"obd", "Vehículo (OBD-II)", "car_repair"}, {"phone", "Celular", "phone_android"},
+        {"carset", "Ajustes del coche", "tune"},   // StradaV1: el ordenador de a bordo de la pantalla («My Car»…)
         {"settings", "Ajustes", "settings"}, {"apps", "Apps", "apps"},
     };
 
@@ -7948,7 +7951,9 @@ public class Main extends Activity {
                 if (i >= 0) runDock(i); else if (winReady()) winToggle(); else openNavApp();
             } });
             v.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View x) {
-                if (i < 0) pickFor("nav_app", "Navegación"); else dockMenu(i, null);
+                if (i < 0) pickFor("nav_app", "Navegación");
+                else if ("fn:carset".equals(dockTarget(i))) pickCarSettings();   // StradaV1: volver a elegir la app del coche
+                else dockMenu(i, null);
                 return true;
             }});
         }
@@ -11963,6 +11968,7 @@ public class Main extends Activity {
     }
 
     private void runFn(String id) {
+        if ("carset".equals(id)) { openCarSettings(); return; }
         if ("radio".equals(id)) openSlot(0);
         else if ("bt".equals(id)) openSlot(1);
         else if ("cam".equals(id)) openSlot(2);
@@ -18361,6 +18367,88 @@ public class Main extends Activity {
             }
         }
         return null;
+    }
+
+    // ───────────────────────── StradaV1: ajustes del coche (ordenador de a bordo) ─────────────────────────
+    // Las pantallas chinas traen la app del coche («My Car», «Car Info», CANbus…) escondida: no sale entre las apps.
+    // La primera vez se busca entre TODAS las pantallas de todas las apps (las del coche, arriba); la elegida se guarda.
+    static final String[] CAR_WORDS = {"mycar", "my car", "carinfo", "car info", "car_info", "canbus", "can bus", "carset",
+        "car set", "car_set", "vehicle", "vehiculo", "vehículo", "coche", "ordenador", "trip", "obc", "tpms", "syu", "microntek",
+        "carsetting", "car setting", "car.setting", "carinfo", "fyt", "wits", "ksw", "teyes", "car"};
+
+    private void openCarSettings() {
+        String c = prefs.getString("carset_cn", null);
+        if (c != null) {
+            try {
+                Intent i = new Intent();
+                i.setComponent(ComponentName.unflattenFromString(c));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                startActivity(i);
+                return;
+            } catch (Throwable e) {
+                toast("No se pudo abrir. Elige otra vez la app del coche.");
+            }
+        }
+        pickCarSettings();
+    }
+
+    private static int carScore(String txt) {
+        String t = txt.toLowerCase(java.util.Locale.ROOT);
+        for (int k = 0; k < CAR_WORDS.length; k++) if (t.contains(CAR_WORDS[k])) return CAR_WORDS.length - k;
+        return 0;
+    }
+
+    /** Lista de todas las pantallas que se pueden abrir (también las escondidas); las del coche, arriba con ★. */
+    private void pickCarSettings() {
+        final List<String[]> rows = new ArrayList<String[]>();   // {texto, componente, puntaje}
+        try {
+            PackageManager pm = getPackageManager();
+            List<android.content.pm.PackageInfo> pkgs = pm.getInstalledPackages(PackageManager.GET_ACTIVITIES);
+            for (android.content.pm.PackageInfo pi : pkgs) {
+                if (pi.activities == null || pi.packageName.equals(getPackageName())) continue;
+                String appLbl;
+                try { appLbl = String.valueOf(pi.applicationInfo.loadLabel(pm)); } catch (Throwable e) { appLbl = pi.packageName; }
+                for (android.content.pm.ActivityInfo ai : pi.activities) {
+                    if (!ai.exported || !ai.enabled) continue;
+                    if (ai.permission != null && ai.permission.length() > 0) continue;
+                    String lbl;
+                    try { lbl = String.valueOf(ai.loadLabel(pm)); } catch (Throwable e) { lbl = appLbl; }
+                    String cls = ai.name.startsWith(pi.packageName) ? ai.name.substring(pi.packageName.length()) : ai.name;
+                    int sc = Math.max(carScore(lbl + " " + appLbl), carScore(pi.packageName + ai.name));
+                    String txt = (sc > 0 ? "★ " : "") + lbl + (lbl.equals(appLbl) ? "" : " · " + appLbl) + "\n" + pi.packageName + cls;
+                    rows.add(new String[]{txt, pi.packageName + "/" + ai.name, String.valueOf(sc)});
+                }
+            }
+        } catch (Throwable e) {
+            toast("No se pudo leer la lista de apps");
+            return;
+        }
+        java.util.Collections.sort(rows, new java.util.Comparator<String[]>() {
+            public int compare(String[] a, String[] b) {
+                int d = Integer.parseInt(b[2]) - Integer.parseInt(a[2]);
+                return d != 0 ? d : a[0].compareToIgnoreCase(b[0]);
+            }
+        });
+        String[] items = new String[rows.size()];
+        for (int k = 0; k < items.length; k++) items[k] = rows.get(k)[0];
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Elige la app del coche (ordenador de a bordo)")
+            .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                public void onClick(android.content.DialogInterface d, int which) {
+                    String cn = rows.get(which)[1];
+                    try {
+                        Intent i = new Intent();
+                        i.setComponent(ComponentName.unflattenFromString(cn));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        prefs.edit().putString("carset_cn", cn).apply();   // abrió: queda guardada
+                    } catch (Throwable e) {
+                        toast("Esa no se puede abrir. Prueba otra.");
+                    }
+                }
+            })
+            .setNegativeButton("Cancelar", null)
+            .show();
     }
 
     private boolean launchSaved(String key) {
