@@ -1,0 +1,1 @@
+package android.graphics; public class Path { public enum FillType { WINDING, EVEN_ODD } public void reset(){} public void moveTo(float x,float y){} public void lineTo(float x,float y){} public void close(){} public void setFillType(FillType f){} public void rewind(){} public void quadTo(float a,float b,float c,float d){} }

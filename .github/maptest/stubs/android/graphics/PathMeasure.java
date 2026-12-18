@@ -1,0 +1,1 @@
+package android.graphics; public class PathMeasure { public PathMeasure(){} public PathMeasure(Path p,boolean c){} public void setPath(Path p,boolean c){} public float getLength(){return 100;} public boolean getPosTan(float d,float[] p,float[] t){p[0]=0;p[1]=0;t[0]=1;t[1]=0;return true;} public boolean nextContour(){return false;} }
