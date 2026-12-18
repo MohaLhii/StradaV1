@@ -1,0 +1,4 @@
+12-18 10:15:27.242  2332  2332 W StradaNav: nav-ir desde 40.066298333333336,-0.20039833333333332 a nav-ir:39.9864,-0.0513,Castellon
+12-18 10:15:28.567  2332  2499 W StradaNav: ruta https://router.project-osrm.org/route/v1/driving/ → java.net.ConnectException: Failed to connect to router.project-osrm.org/2a02:418:39aa:8::7:443
+12-18 10:15:28.877  2332  2499 W StradaNav: ruta https://routing.openstreetmap.de/routed-car/route/v1/driving/ → java.net.ConnectException: Failed to connect to routing.openstreetmap.de/2a02:418:39aa:8::7:443
+12-18 10:15:28.886  2332  2332 W StradaNav: sin ruta: Para rutas largas o sin mapa local hace falta internet
