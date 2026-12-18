@@ -720,6 +720,11 @@ public class Main extends Activity {
             else toast("Sin permiso de almacenamiento no se pueden buscar videos");
             return;
         }
+        if (req == REQ_V1_MAP) {   // StradaV1: con el permiso, se busca y se pone el mapa solo
+            if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) v1AutoMap(true);
+            else toast("Sin permiso de almacenamiento no se puede leer el mapa descargado");
+            return;
+        }
         if (req == REQ_STORAGE) {
             if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) pickMapFile();
             else toast("Sin permiso de almacenamiento no se pueden buscar mapas");
@@ -1743,6 +1748,7 @@ public class Main extends Activity {
                 .putString("dock_1", "fn:obd").putString("dock_2", "fn:carset").putString("dock_3", "fn:apps").apply();
         }
         dockCount = Math.max(4, Math.min(10, prefs.getInt("dock_count", 7)));
+        h.postDelayed(new Runnable() { public void run() { v1AutoMap(false); } }, 4000);
         // 2.24: tema premium «Aurora»: su propia distribución (la barra lateral y la compacta no aplican)
         premium = premiumActive();
         Prem.style = premium ? prefs.getString("premium_theme", Aurora.ID) : Aurora.ID;
@@ -17537,7 +17543,51 @@ public class Main extends Activity {
             .setPositiveButton("OK", null).show();
     }
 
-    private static final int REQ_STORAGE = 79, REQ_STORAGE_W = 80, REQ_VIDEO = 85;
+    private static final int REQ_STORAGE = 79, REQ_STORAGE_W = 80, REQ_VIDEO = 85, REQ_V1_MAP = 91;
+
+    /**
+     * StradaV1: el mapa sin conexión se pone solo. Si no hay mapa elegido (o el elegido no abre), pide el permiso de
+     * almacenamiento si falta, busca los .map de la pantalla y de las USB (también el de Descargas/StradaOS que bajó la
+     * otra app) y usa el más grande. Así el mapa no se queda en blanco sin internet.
+     */
+    private boolean v1AutoTried;
+
+    private void v1AutoMap(final boolean tell) {
+        if (Canal.PLAY) return;
+        String mf = prefs.getString("map_file", "");
+        if (mf.length() > 0 && LiveMapView.fileMap != null) return;
+        if (SDK >= 23 && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (!prefs.getBoolean("v1_map_asked", false) || tell) {
+                prefs.edit().putBoolean("v1_map_asked", true).apply();
+                requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_V1_MAP);
+            }
+            return;
+        }
+        if (v1AutoTried && !tell) return;   // una vez por sesión
+        v1AutoTried = true;
+        if (mf.length() > 0) {   // ya elegido: con el permiso recién dado, se vuelve a abrir
+            LiveMapView.loadFile(this);
+            if (LiveMapView.fileMap != null) { rebuild(); return; }
+        }
+        new Thread(new Runnable() { public void run() {
+            final java.util.List<File> found = findMapFiles();
+            h.post(new Runnable() { public void run() {
+                File best = null;
+                for (File f : found) if (f.canRead() && (best == null || f.length() > best.length())) best = f;
+                if (best == null) { if (tell) toast("No encontré ningún mapa .map en la pantalla"); return; }
+                String was = prefs.getString("map_file", "");
+                prefs.edit().putString("map_file", best.getAbsolutePath()).apply();
+                LiveMapView.loadFile(Main.this);
+                if (LiveMapView.fileMap == null) {
+                    if (was.length() > 0) prefs.edit().putString("map_file", was).apply(); else prefs.edit().remove("map_file").apply();
+                    toast("No se pudo abrir " + best.getName() + ": " + LiveMapView.fileErr);
+                    return;
+                }
+                toast("Mapa sin conexión: " + best.getName());
+                rebuild();
+            }});
+        }}, "V1AutoMap").start();
+    }
 
     private void pickVideo(final VideoCard v) { pickVideo(v, null); }
 
