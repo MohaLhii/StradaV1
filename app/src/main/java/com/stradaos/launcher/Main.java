@@ -7556,7 +7556,7 @@ public class Main extends Activity {
             crCtlY = Math.max(190, (crPY - crStripH - CR_M) - 3 * 54 - 20);
         } else {
             crDockY = CR_M; crDockH = H - 2 * CR_M;
-            crRailX = 10 + tabL; crRailW = 66;
+            crRailX = 10 + tabL; crRailW = 92;   // StradaV1: barra más ancha, botones grandes para conducir
             crPW = 330 + Math.min(18, ex * 0.1f);   // más ancho, la carátula ya no llenaría la tarjeta
             crPH = H - 2 * CR_M;
             crPY = CR_M;
@@ -7731,6 +7731,7 @@ public class Main extends Activity {
         crApply(crPlaces(crRight(), crHid));
         if (liveMap != null) liveMap.setFloating(crNavBox, crSearch, crPill, crCtl, crStripBox, crObdBox, crPanel, crHandle);
         v1BuildHud();
+        v1BuildIdleBox();
         v1Idle = false;
         v1Wake();
         crRenderWx();
@@ -7743,9 +7744,45 @@ public class Main extends Activity {
     }
 
     // ───────────────────────── StradaV1: tras 2 min sin tocar, solo el mapa ─────────────────────────
-    private static final long V1_IDLE_MS = 2 * 60 * 1000;
-    private View v1Rail;
+    private static final long V1_IDLE_MS = 60 * 1000;   // 1 minuto sin tocar
+    private View v1Rail, v1IdleBox;
+    private TextView v1IdleClock, v1IdleTemp;
     private boolean v1Idle, v1Swallow;
+
+    /** Reposo: la hora grande y la temperatura exterior del coche (o la del tiempo si el coche no la da). */
+    private void v1BuildIdleBox() {
+        Cristal.Glass g = crGlass(26);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.HORIZONTAL);
+        col.setGravity(Gravity.CENTER_VERTICAL);
+        col.setPadding((int) (22 * s), 0, (int) (22 * s), 0);
+        v1IdleClock = crTv("", 44, true, true);
+        v1IdleClock.setTextSize(TypedValue.COMPLEX_UNIT_PX, 44 * s);
+        v1IdleClock.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        v1IdleTemp = crTv("", 28, false, true);
+        v1IdleTemp.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * s);
+        col.addView(v1IdleClock);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.leftMargin = (int) (18 * s);
+        col.addView(v1IdleTemp, tl);
+        g.addView(col, new FrameLayout.LayoutParams(-2, -1));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, (int) (76 * s));
+        lp.leftMargin = (int) (crRailX * s); lp.topMargin = (int) ((crDockY + 0) * s);
+        board.addView(g, lp);
+        g.setVisibility(View.GONE);
+        v1IdleBox = g;
+    }
+
+    private void v1RenderIdle() {
+        if (v1IdleClock == null) return;
+        boolean h24 = !"12".equals(prefs.getString("clock", "auto")) && ("24".equals(prefs.getString("clock", "auto")) || android.text.format.DateFormat.is24HourFormat(this));
+        v1IdleClock.setText(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(new Date()));
+        int t = fyt != null ? fyt.tempDeci : Integer.MIN_VALUE;
+        String temp = t != Integer.MIN_VALUE ? String.format(java.util.Locale.ROOT, "%.0f °C", t / 10f)
+            : (crWxTv != null && crWxTv.getText().length() > 0 && !crWxTv.getText().toString().contains("-") ? crWxTv.getText().toString() : "");
+        v1IdleTemp.setText(temp);
+        v1IdleTemp.setVisibility(temp.length() > 0 ? View.VISIBLE : View.GONE);
+    }
 
     /** Lo que flota sobre el mapa (la guía de la ruta, si hay, se queda a la vista). */
     private View[] v1Floating() {
@@ -7756,6 +7793,11 @@ public class Main extends Activity {
     private final Runnable v1IdleRun = new Runnable() { public void run() {
         if (!(premium && Prem.cristal()) || v1Rail == null) return;
         v1Idle = true;
+        if (v1IdleBox != null) {   // en reposo: solo el mapa, la hora y la temperatura de fuera
+            v1RenderIdle();
+            v1IdleBox.setAlpha(0f); v1IdleBox.setVisibility(View.VISIBLE);
+            v1IdleBox.animate().alpha(1f).setDuration(600).start();
+        }
         for (final View v : v1Floating()) {
             if (v == null || v.getVisibility() != View.VISIBLE) continue;
             v.animate().alpha(0f).setDuration(600).withEndAction(new Runnable() { public void run() {
@@ -7770,6 +7812,7 @@ public class Main extends Activity {
         h.removeCallbacks(v1IdleRun);
         if (v1Idle) {
             v1Idle = false;
+            if (v1IdleBox != null) { v1IdleBox.animate().cancel(); v1IdleBox.setVisibility(View.GONE); }
             for (View v : v1Floating()) {
                 if (v == null) continue;
                 v.animate().cancel();
@@ -8285,15 +8328,15 @@ public class Main extends Activity {
         place(board, g, crRailX, crDockY, crRailW, crDockH);
         v1Rail = g;
         g.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { } });   // lo que cae en la barra no llega al mapa
-        float isz = Math.min(vertical ? 58 : 52, (vertical ? 52 : 46) * cardsIconK());
-        // hora
-        timeTv = crTv("", 18, false, true);
-        timeTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (vertical ? 21 : 18) * s);
-        timeTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));   // StradaV1: hora más fina
+        float isz = Math.min(vertical ? 58 : 66, (vertical ? 52 : 64) * cardsIconK());
+        // hora (StradaV1: grande, para verla de un vistazo)
+        timeTv = crTv("", 30, true, true);
+        timeTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (vertical ? 21 : 30) * s);
+        timeTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         timeTv.setGravity(Gravity.CENTER);
         timeTv.setEllipsize(null);
         crAmTv = crTv("", 11, true, true);
-        crAmTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (vertical ? 12.5f : 11) * s);
+        crAmTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, (vertical ? 12.5f : 13) * s);
         crAmTv.setGravity(Gravity.CENTER);
         // los botones que eligió el usuario, sin repetir «Apps» ni «Ajustes», que van fijos
         final List<Integer> idx = new ArrayList<Integer>();
@@ -8315,13 +8358,13 @@ public class Main extends Activity {
             ImageView lg = new ImageView(this);
             lg.setImageBitmap(asset("logo.png"));
             lg.setContentDescription("LH's Track");
-            place(g, lg, crRailW / 2 - 25, 9, 50, 50);
-            place(g, timeTv, 0, 64, crRailW, 22);
-            place(g, crAmTv, 0, 86, crRailW, 15);
+            place(g, lg, crRailW / 2 - 28, 8, 56, 56);
+            place(g, timeTv, 0, 66, crRailW, 36);
+            place(g, crAmTv, 0, 101, crRailW, 17);
             View line = new View(this);
             line.setBackgroundColor(Cristal.off(LIGHT));
-            place(g, line, crRailW / 2 - 13, 108, 26, 1);
-            a0 = 116; avail = crDockH - a0 - 2 * 56 - 16;
+            place(g, line, crRailW / 2 - 16, 124, 32, 1);
+            a0 = 130; avail = crDockH - a0 - 2 * 58 - 20;
         }
         float step = Math.min(vertical ? isz + 12 : isz + 24, avail / n);   // StradaV1: sitio para el nombre
         boolean roll = step < 44;
@@ -8339,8 +8382,8 @@ public class Main extends Activity {
                 cell.setOrientation(LinearLayout.VERTICAL);
                 cell.setGravity(Gravity.CENTER);
                 cell.addView(v, new LinearLayout.LayoutParams((int) (is * s), (int) (is * s)));
-                TextView lb = crTv(v1Short(k == 0 ? "fn:nav" : dockTarget(i), i), 9.5f, false, true);
-                lb.setTextSize(TypedValue.COMPLEX_UNIT_PX, 9.5f * s);
+                TextView lb = crTv(v1Short(k == 0 ? "fn:nav" : dockTarget(i), i), 12, false, true);
+                lb.setTextSize(TypedValue.COMPLEX_UNIT_PX, 12 * s);
                 lb.setGravity(Gravity.CENTER);
                 lb.setSingleLine(true);
                 lb.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -8379,7 +8422,7 @@ public class Main extends Activity {
             place(g, list, 0, a0, crRailW, avail);
         }
         // fijos: todas las apps y ajustes
-        float fs = vertical ? 50 : 46;
+        float fs = vertical ? 50 : 56;
         for (int k = 0; k < 2; k++) {
             final boolean apps = k == 0;
             View v = crDockItem(apps ? "fn:apps" : "fn:settings", fs);
@@ -13398,6 +13441,7 @@ public class Main extends Activity {
 
     private void updateClock() {
         updateIdleClock();
+        if (v1Idle) v1RenderIdle();
         if (timeTv == null) return;
         Date now = new Date();
         String fmt = prefs.getString("clock", "auto");
