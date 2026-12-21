@@ -7617,7 +7617,7 @@ public class Main extends Activity {
         if (crHandle != null) {
             float a = Math.max(0, Math.min(1, p[5]));
             crHandle.setTranslationX(p[3] * s); crHandle.setTranslationY(p[4] * s); crHandle.setAlpha(a);
-            crHandle.setVisibility(a <= 0.01f ? View.INVISIBLE : View.VISIBLE);
+            crHandle.setVisibility(V1_LOCKED ? View.GONE : a <= 0.01f ? View.INVISIBLE : View.VISIBLE);   // StradaV1: sin el globo del reproductor
         }
         if (crNavBox != null) crNavBox.setTranslationX(p[6] * s);
         if (crSearch != null) crSearch.setTranslationX(p[6] * s);
