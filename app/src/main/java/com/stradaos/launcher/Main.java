@@ -8110,6 +8110,39 @@ public class Main extends Activity {
             sb.append("Modelo: ").append(android.os.Build.MODEL).append(" · ").append(android.os.Build.DEVICE).append('\n');
             sb.append("Placa: ").append(android.os.Build.BOARD).append(" · ").append(android.os.Build.HARDWARE).append('\n');
             sb.append("Android ").append(android.os.Build.VERSION.RELEASE).append(" · ").append(android.os.Build.DISPLAY).append("\n\n");
+            // StradaV1: la app del coche de las pantallas TS-G5 («MainApp_9», con «Driving data»): su nombre interno y por dónde habla
+            try {
+                android.content.pm.PackageManager pm = getPackageManager();
+                for (android.content.pm.ApplicationInfo a : pm.getInstalledApplications(0)) {
+                    String lb = String.valueOf(pm.getApplicationLabel(a));
+                    if (!lb.toLowerCase(java.util.Locale.ROOT).contains("mainapp")) continue;
+                    sb.append("★ ").append(lb).append(" = ").append(a.packageName).append('\n');
+                    android.content.pm.PackageInfo pi = pm.getPackageInfo(a.packageName,
+                        android.content.pm.PackageManager.GET_SERVICES | android.content.pm.PackageManager.GET_PROVIDERS
+                        | android.content.pm.PackageManager.GET_RECEIVERS | android.content.pm.PackageManager.GET_ACTIVITIES);
+                    if (pi.services != null) for (android.content.pm.ServiceInfo x : pi.services) sb.append("  S ").append(x.name).append(x.exported ? " (abierto)" : "").append('\n');
+                    if (pi.providers != null) for (android.content.pm.ProviderInfo x : pi.providers) sb.append("  P ").append(x.authority).append(x.exported ? " (abierto)" : "").append('\n');
+                    if (pi.receivers != null) for (android.content.pm.ActivityInfo x : pi.receivers) sb.append("  R ").append(x.name).append('\n');
+                    if (pi.activities != null) { int k = 0; for (android.content.pm.ActivityInfo x : pi.activities) { if (k++ >= 25) break; sb.append("  A ").append(x.name).append('\n'); } }
+                }
+            } catch (Throwable e) { sb.append("(").append(e).append(")\n"); }
+            // ajustes del sistema con la temperatura o datos del coche (la barra de arriba enseña 13,5 °C)
+            try {
+                String[] uris = {"content://settings/system", "content://settings/global"};
+                for (String u : uris) {
+                    android.database.Cursor c = getContentResolver().query(android.net.Uri.parse(u), new String[]{"name", "value"}, null, null, null);
+                    if (c == null) continue;
+                    while (c.moveToNext()) {
+                        String nm = c.getString(0), v = c.getString(1);
+                        if (nm == null) continue;
+                        String l = nm.toLowerCase(java.util.Locale.ROOT);
+                        if (l.contains("temp") || l.contains("can") || l.contains("car") || l.contains("mcu") || l.contains("oil") || l.contains("fuel") || l.contains("trip") || l.contains("mile") || l.contains("odo") || l.contains("drive"))
+                            sb.append(u.endsWith("system") ? "  sys " : "  glo ").append(nm).append(" = ").append(v).append('\n');
+                    }
+                    c.close();
+                }
+            } catch (Throwable e) { sb.append("(ajustes: ").append(e).append(")\n"); }
+            sb.append('\n');
             sb.append("— Apps del sistema y del coche —\n");
             try {
                 java.util.List<android.content.pm.ApplicationInfo> apps = getPackageManager().getInstalledApplications(0);
