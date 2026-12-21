@@ -7767,7 +7767,11 @@ public class Main extends Activity {
     private TextView v1IdleDate, v1IdleTrip;
     private long v1TripShown;
 
+    /** StradaV1: lector del ordenador de a bordo de las pantallas TS (com.ts.MainUI). */
+    private V1Ts v1ts;
+
     private void v1BuildIdleBox() {
+        if (v1ts == null && V1Ts.detect(this)) { try { v1ts = new V1Ts(this); v1ts.start(); } catch (Throwable e) { v1ts = null; } }
         // StradaV1: reloj en el centro, arriba: hora grande y fina, y debajo el día y la temperatura de fuera
         Cristal.Glass g = crGlass(30);
         LinearLayout col = new LinearLayout(this);
@@ -7828,17 +7832,17 @@ public class Main extends Activity {
             v1IdleDate.setText(d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1));
         }
         int t = fyt != null ? fyt.tempDeci : Integer.MIN_VALUE;
-        String temp = t != Integer.MIN_VALUE ? String.format(java.util.Locale.ROOT, "%.0f °C", t / 10f)
+        if (t == Integer.MIN_VALUE && v1ts != null) t = V1Ts.tempDeci();   // pantallas TS: la de la caja CAN
+        String temp = t != Integer.MIN_VALUE ? String.format(new java.util.Locale("es", "ES"), "%.1f °C", t / 10f)
             : (crWxTv != null && crWxTv.getText().length() > 0 && !crWxTv.getText().toString().contains("-") ? crWxTv.getText().toString() : "");
         v1IdleTemp.setText(temp);
         v1IdleTemp.setVisibility(temp.length() > 0 ? View.VISIBLE : View.GONE);
         if (v1IdleTrip != null) {
             v1TripShown = System.currentTimeMillis();
             float km = prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0;
-            if (km < 0.1f) v1IdleTrip.setVisibility(View.GONE);
-            else {
+            {
                 java.util.Locale es = new java.util.Locale("es", "ES");
-                v1IdleTrip.setText(String.format(es, "%.1f km   ·   %.1f L/100", km, v1L100()));
+                v1IdleTrip.setText(String.format(es, "Viaje  %.1f km   ·   %.1f L/100", km, v1L100()));
                 v1IdleTrip.setVisibility(View.VISIBLE);
             }
         }
@@ -8068,7 +8072,7 @@ public class Main extends Activity {
      */
     private void v1CanExplorer() {
         if (fyt == null) {
-            if (!Fyt.detect(this)) { v1HeadUnitInfo(); return; }
+            if (!Fyt.detect(this)) { if (V1Ts.detect(this)) v1TsExplorer(); else v1HeadUnitInfo(); return; }
             prefs.edit().putString("hw", "auto").apply();
             toast("Activando los datos del coche… vuelve a mantener pulsada la brújula en 5 s");
             rebuild();
@@ -8078,6 +8082,7 @@ public class Main extends Activity {
         final TextView tv = new TextView(this);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 14 * s);
         tv.setTypeface(Typeface.MONOSPACE);
+        tv.setTextColor(LIGHT ? 0xFF1C1C1E : 0xFFFFFFFF);
         int pd = (int) (14 * s);
         tv.setPadding(pd, pd, pd, pd);
         final android.widget.ScrollView sv = new android.widget.ScrollView(this);
@@ -8114,10 +8119,50 @@ public class Main extends Activity {
      * StradaV1: la pantalla no es FYT. Enseña qué pantalla es (propiedades del sistema) y qué apps del coche tiene,
      * para saber por dónde manda la caja CAN el consumo, los km, etc.
      */
+    /** StradaV1: pantallas TS: todo lo que manda el ordenador de a bordo (menos el VIN), en directo, para ver qué es cada dato. */
+    private void v1TsExplorer() {
+        if (v1ts == null) { v1ts = new V1Ts(this); v1ts.start(); }
+        final TextView tv = new TextView(this);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 14 * s);
+        tv.setTypeface(Typeface.MONOSPACE);
+        tv.setTextColor(LIGHT ? 0xFF1C1C1E : 0xFFFFFFFF);
+        int pd = (int) (14 * s);
+        tv.setPadding(pd, pd, pd, pd);
+        tv.setText("Conectando con MainApp_9…");
+        final android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        final int[] key = {11, 12, 13, 14, 39, 40, 41, 67, 76, 2, 3, 4, 15, 24, 68};
+        final Runnable[] tick = new Runnable[1];
+        tick[0] = new Runnable() { public void run() {
+            StringBuilder sb = new StringBuilder();
+            sb.append("Estado: ").append(v1ts.state).append('\n');
+            sb.append("Temp. (forfan.user.info): ").append(V1Ts.prop("forfan.user.info")).append("\n\n");
+            int[] v = v1ts.base;
+            if (v == null) sb.append("Sin datos todavía…\n");
+            else {
+                sb.append("— Principales —\n");
+                for (int i : key) if (i < v.length) sb.append(String.format(java.util.Locale.ROOT, "%2d %-12s %d%n", i, V1Ts.NAMES[i], v[i]));
+                sb.append("\n— Resto (distintos de 0) —\n");
+                for (int i = 0; i < v.length; i++) {
+                    if (i >= 42 && i <= 58) continue;
+                    boolean k = false; for (int j : key) if (j == i) k = true;
+                    if (k || v[i] == 0) continue;
+                    String nm = i < V1Ts.NAMES.length && V1Ts.NAMES[i] != null ? V1Ts.NAMES[i] : "?";
+                    sb.append(String.format(java.util.Locale.ROOT, "%2d %-12s %d%n", i, nm, v[i]));
+                }
+            }
+            tv.setText(sb);
+            if (tv.isAttachedToWindow()) h.postDelayed(tick[0], 1000);
+        }};
+        new TB(this, dlg()).setTitle("Ordenador de a bordo").setView(sv).setPositiveButton("Cerrar", null).show();
+        h.postDelayed(tick[0], 700);
+    }
+
     private void v1HeadUnitInfo() {
         final TextView tv = new TextView(this);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 13 * s);
         tv.setTypeface(Typeface.MONOSPACE);
+        tv.setTextColor(LIGHT ? 0xFF1C1C1E : 0xFFFFFFFF);
         int pd = (int) (14 * s);
         tv.setPadding(pd, pd, pd, pd);
         tv.setText("Buscando…");
