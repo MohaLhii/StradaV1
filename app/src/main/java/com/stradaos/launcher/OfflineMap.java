@@ -733,8 +733,29 @@ public class OfflineMap {
 
     static Palette palette(boolean light, int bright) { return palette(light, bright, MapStyle.CLASSIC); }
 
-    /** 2.50 (#100): paleta de cada estilo. Clásico = la de siempre (sin cambios). */
+    /**
+     * StradaV1 (Moha's Theme): con cualquier estilo, vías en tonos de rojo y nombres grandes, gruesos y con un borde
+     * marcado, para leerlos de un vistazo conduciendo (como en los navegadores del móvil).
+     */
     static Palette palette(boolean light, int bright, int style) {
+        Palette p = paletteBase(light, bright, style);
+        if (light) {
+            p.road = new int[]{0xFFF7DADA, 0xFFF5D2D2, 0xFFF3C9C9, 0xFFF0BEBE, 0xFFF0BEBE, 0xFFF0BEBE,
+                    0xFFEAA3A3, 0xFFE28484, 0xFFD86060, 0xFFC63C3E, 0xFFA8202B};
+            p.casing = 0xFFC9A3A3;
+            p.text = 0xFF17181C; p.halo = 0xFFFFFFFF;
+        } else {
+            p.road = new int[]{0xFF4A2C31, 0xFF52303A, 0xFF5A3338, 0xFF66363C, 0xFF66363C, 0xFF66363C,
+                    0xFF7E3840, 0xFF983A42, 0xFFB03A42, 0xFFC63C42, 0xFFDA4246};
+            p.text = 0xFFFFFFFF; p.halo = 0xF5000000;
+        }
+        p.minor = p.road[0];
+        p.tk = 1.7f; p.hk = 1.6f; p.wk = Math.max(p.wk, 1.25f);
+        return p;
+    }
+
+    /** 2.50 (#100): paleta de cada estilo. Clásico = la de siempre (sin cambios). */
+    static Palette paletteBase(boolean light, int bright, int style) {
         if (style == MapStyle.CLEAN && light) {
             // Limpio (día): gris muy claro, calles blancas, agua gris azulada, casi sin color (idea de Positron)
             Palette p = new Palette();
@@ -1020,7 +1041,9 @@ public class OfflineMap {
     private void drawLabels(Canvas c, Data d, int z, int size, float k, Palette pal) {
         Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
         txt.setColor(pal.text);
+        txt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);   // StradaV1: nombres en negrita
         Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
+        halo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         halo.setColor(pal.halo);
         halo.setStyle(Paint.Style.STROKE);
         halo.setStrokeJoin(Paint.Join.ROUND);

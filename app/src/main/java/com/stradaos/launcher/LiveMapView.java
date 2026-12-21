@@ -1966,7 +1966,7 @@ public class LiveMapView extends View {
         lblHalo.setColor(pal.halo);
         lblHalo.setStrokeWidth((light ? 2.6f : 2.8f) * s * pal.hk);
         int placeColor = pal.text;
-        int poiColor = (pal.text & 0x00FFFFFF) | 0xC0000000;
+        int poiColor = pal.text;   // StradaV1: color pleno, que se lea bien
         java.util.Collections.sort(lblPlaces, PLACE_CMP);
 
         // 1. ciudades, pueblos y barrios (siempre horizontales)
@@ -1998,8 +1998,8 @@ public class LiveMapView extends View {
         // repetirse si los nombres quedan lejos (como en Google Maps).
         if (!lblRoads.isEmpty()) {
             java.util.Collections.sort(lblRoads, ROAD_CMP);
-            lblTxt.setTypeface(android.graphics.Typeface.DEFAULT);
-            lblHalo.setTypeface(android.graphics.Typeface.DEFAULT);
+            lblTxt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);   // StradaV1: en negrita
+            lblHalo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
             lblTxt.setColor(placeColor);
             float roadTs = (lv >= 16 ? 10.5f : 9.5f) * s * pal.tk;
             lblTxt.setTextSize(roadTs);
@@ -2067,8 +2067,8 @@ public class LiveMapView extends View {
         }
 
         // 3. POI principales y parques
-        lblTxt.setTypeface(android.graphics.Typeface.DEFAULT);
-        lblHalo.setTypeface(android.graphics.Typeface.DEFAULT);
+        lblTxt.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);   // StradaV1: en negrita
+        lblHalo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         lblTxt.setColor(poiColor);
         float poiTs = 9.5f * s * pal.tk;
         lblTxt.setTextSize(poiTs);
