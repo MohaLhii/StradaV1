@@ -45,6 +45,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: apk
+      - name: Mapa de España (mapsforge)
+        run: curl -sSfL -o spain.map https://download.mapsforge.org/maps/v5/europe/spain.map && ls -la spain.map
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -57,9 +59,10 @@ jobs:
           arch: ${{ matrix.arch }}
           target: default
           disable-animations: false
+          disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
           emulator-boot-timeout: 900
-          script: bash .github/scripts/v1_capturas.sh ${{ matrix.api }} app-prueba.apk capturas/api${{ matrix.api }}
+          script: bash .github/scripts/v1_mapa.sh ${{ matrix.api }} app-prueba.apk capturas/api${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
