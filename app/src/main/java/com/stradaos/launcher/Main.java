@@ -7745,6 +7745,7 @@ public class Main extends Activity {
         if (liveMap != null) liveMap.setFloating(crNavBox, crSearch, crPill, crCtl, crStripBox, crObdBox, crPanel, crHandle);
         v1BuildHud();
         v1BuildIdleBox();
+        v1BuildMusicCard();
         v1Idle = false;
         v1ClockVis();
         v1Wake();
@@ -7766,6 +7767,133 @@ public class Main extends Activity {
     /** Reposo: la hora grande y la temperatura exterior del coche (o la del tiempo si el coche no la da). */
     private TextView v1IdleDate, v1IdleTrip;
     private long v1TripShown;
+
+    // ───────────────────────── StradaV1: reproductor interno (música del USB) ─────────────────────────
+    static V1Music v1music;
+    private View v1MusicBox;
+    private ImageView v1MusicCover;
+    private TextView v1MusicTitle, v1MusicArtist;
+    private V1Icon v1MusicPlay;
+
+    private void v1BuildMusicCard() {
+        v1MusicBox = null;
+        if (vertical || !prefs.getBoolean("v1_player", true)) return;
+        if (v1music == null) v1music = new V1Music(this);
+        v1music.setListener(new V1Music.Listener() { public void onMusic() { v1RenderMusic(); } });
+        Cristal.Glass g = crGlass(24);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding((int) (8 * s), 0, (int) (6 * s), 0);
+        v1MusicCover = new ImageView(this);
+        v1MusicCover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (SDK >= 21) { v1MusicCover.setClipToOutline(true); }
+        GradientDrawable cb = new GradientDrawable();
+        cb.setCornerRadius(10 * s);
+        cb.setColor(LIGHT ? 0x22000000 : 0x33FFFFFF);
+        v1MusicCover.setBackground(cb);
+        row.addView(v1MusicCover, new LinearLayout.LayoutParams((int) (52 * s), (int) (52 * s)));
+        LinearLayout txt = new LinearLayout(this);
+        txt.setOrientation(LinearLayout.VERTICAL);
+        v1MusicTitle = crTv("", 15, false, true);
+        v1MusicTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * s);
+        v1MusicTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        v1MusicTitle.setSingleLine(true);
+        v1MusicTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        v1MusicArtist = crTv("", 12, true, true);
+        v1MusicArtist.setTextSize(TypedValue.COMPLEX_UNIT_PX, 12 * s);
+        v1MusicArtist.setSingleLine(true);
+        v1MusicArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        txt.addView(v1MusicTitle);
+        txt.addView(v1MusicArtist);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
+        tl.leftMargin = (int) (10 * s);
+        row.addView(txt, tl);
+        View.OnClickListener open = new View.OnClickListener() { public void onClick(View v) { v1MusicBrowser(); } };
+        v1MusicCover.setOnClickListener(open);
+        txt.setOnClickListener(open);
+        int ic = LIGHT ? 0xFF1C1C1E : 0xFFFFFFFF;
+        String[] b = {"m_prev", "m_play", "m_next"};
+        for (int k = 0; k < 3; k++) {
+            final int kk = k;
+            V1Icon v = new V1Icon(this, b[k], k == 1 ? RED : ic);
+            int pd = (int) (9 * s);
+            v.setPadding(pd, pd, pd, pd);
+            v.setOnClickListener(new View.OnClickListener() { public void onClick(View x) {
+                if (!v1music.hasTrack()) { v1MusicBrowser(); return; }
+                if (kk == 0) v1music.prev(); else if (kk == 1) v1music.toggle(); else v1music.next();
+            }});
+            row.addView(v, new LinearLayout.LayoutParams((int) (40 * s), (int) (46 * s)));
+            if (k == 1) v1MusicPlay = v;
+        }
+        g.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        float x = crRailX + crRailW + 12;
+        place(board, g, x, boardH - CR_M - 46 - 4 - 72 - 8, 300, 72);
+        v1MusicBox = g;
+        v1RenderMusic();
+    }
+
+    private void v1RenderMusic() {
+        if (v1MusicBox == null || v1music == null) return;
+        boolean has = v1music.hasTrack();
+        v1MusicTitle.setText(has ? v1music.title : "Música del USB");
+        v1MusicArtist.setText(has ? v1music.artist : "Toca para elegir canción");
+        if (has && v1music.cover != null) { v1MusicCover.setImageBitmap(v1music.cover); v1MusicCover.setPadding(0, 0, 0, 0); }
+        else {
+            int pd = (int) (12 * s);
+            v1MusicCover.setPadding(pd, pd, pd, pd);
+            v1MusicCover.setImageBitmap(v1NoteBmp());
+        }
+        if (v1MusicPlay != null) v1MusicPlay.setFn(v1music.playing ? "m_pause" : "m_play");
+    }
+
+    private Bitmap v1NoteBmp;
+    private Bitmap v1NoteBmp() {
+        if (v1NoteBmp != null) return v1NoteBmp;
+        int z = (int) Math.max(24, 28 * s);
+        Bitmap bm = Bitmap.createBitmap(z, z, Bitmap.Config.ARGB_8888);
+        V1Icon v = new V1Icon(this, "m_note", RED);
+        v.measure(View.MeasureSpec.makeMeasureSpec(z, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(z, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, z, z);
+        v.draw(new Canvas(bm));
+        return v1NoteBmp = bm;
+    }
+
+    /** Carpetas con música → canciones → al tocar una, suena y se ve en el globo del reproductor. */
+    private void v1MusicBrowser() {
+        if (SDK >= 23 && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_V1_MAP);
+            toast("Da permiso para leer el USB y vuelve a tocar el reproductor");
+            return;
+        }
+        toast("Buscando música…");
+        new Thread(new Runnable() { public void run() {
+            final java.util.Map<File, List<File>> found = V1Music.scan();
+            h.post(new Runnable() { public void run() {
+                if (found.isEmpty()) { toast("No encontré música: conecta un USB con canciones (mp3, flac, m4a…)"); return; }
+                final List<File> dirs = new ArrayList<File>(found.keySet());
+                CharSequence[] names = new CharSequence[dirs.size()];
+                for (int i = 0; i < dirs.size(); i++) names[i] = "📁  " + dirs.get(i).getName() + "   (" + found.get(dirs.get(i)).size() + ")";
+                new TB(Main.this, dlg()).setTitle("Música").setItems(names, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) { v1MusicFolder(dirs.get(w), found.get(dirs.get(w))); }
+                }).setNegativeButton("Cerrar", null).show();
+            }});
+        }}).start();
+    }
+
+    private void v1MusicFolder(final File dir, final List<File> songs) {
+        CharSequence[] names = new CharSequence[songs.size() + 1];
+        names[0] = "▶  Reproducir todo";
+        for (int i = 0; i < songs.size(); i++) {
+            String n = songs.get(i).getName();
+            int dot = n.lastIndexOf('.');
+            names[i + 1] = "♪  " + (dot > 0 ? n.substring(0, dot) : n);
+        }
+        new TB(this, dlg()).setTitle(dir.getName()).setItems(names, new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) { v1music.playQueue(songs, Math.max(0, w - 1)); }
+        }).setNegativeButton("Atrás", new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, int w) { v1MusicBrowser(); }
+        }).show();
+    }
 
     /** StradaV1: lector del ordenador de a bordo de las pantallas TS (com.ts.MainUI). */
     private V1Ts v1ts;
@@ -7836,7 +7964,8 @@ public class Main extends Activity {
         String temp = t != Integer.MIN_VALUE ? String.format(new java.util.Locale("es", "ES"), "%.1f °C", t / 10f)
             : (crWxTv != null && crWxTv.getText().length() > 0 && !crWxTv.getText().toString().contains("-") ? crWxTv.getText().toString() : "");
         v1IdleTemp.setText(temp);
-        v1IdleTemp.setVisibility(temp.length() > 0 ? View.VISIBLE : View.GONE);
+        v1IdleTemp.setVisibility(temp.length() > 0 && prefs.getBoolean("v1_show_temp", true) ? View.VISIBLE : View.GONE);
+        if (v1IdleDate != null) v1IdleDate.setVisibility(prefs.getBoolean("v1_show_date", true) ? View.VISIBLE : View.GONE);
         if (v1IdleTrip != null) {
             v1TripShown = System.currentTimeMillis();
             float km = v1TripKm(prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0);
@@ -7844,14 +7973,14 @@ public class Main extends Activity {
                 java.util.Locale es = new java.util.Locale("es", "ES");
                 float l100 = v1ts != null ? v1ts.aveL100() : Float.NaN;   // el consumo medio del coche, si llega
                 v1IdleTrip.setText(String.format(es, "Viaje  %.1f km   ·   %.1f L/100", km, Float.isNaN(l100) ? v1L100() : l100));
-                v1IdleTrip.setVisibility(View.VISIBLE);
+                v1IdleTrip.setVisibility(prefs.getBoolean("v1_show_trip", true) ? View.VISIBLE : View.GONE);
             }
         }
     }
 
     /** Lo que flota sobre el mapa (la guía de la ruta, si hay, se queda a la vista). */
     private View[] v1Floating() {
-        return new View[]{v1Rail, crSearch, crPill, crCtl, crStripBox, crObdBox, crHandle, v1Hud,
+        return new View[]{v1Rail, crSearch, crPill, crCtl, crStripBox, crObdBox, crHandle, v1Hud, v1MusicBox,
             Nav.active != null ? null : crNavBox};
     }
 
@@ -8138,6 +8267,7 @@ public class Main extends Activity {
         place(board, row, 0, boardH - CR_M - 46 - 4, 56, 50);
         row.setTranslationX(crEdgeL * s);
         v1Hud = row;
+        if (!prefs.getBoolean("v1_show_compass", true)) row.setVisibility(View.GONE);
         v1RenderOil();
     }
 
@@ -8566,7 +8696,7 @@ public class Main extends Activity {
     /** Abajo: el velocímetro de rayas con el límite y, encima, los datos del motor si se pidieron en la barra. */
     private void crBuildStrip() {
         crStripBox = null; crStripV = null; crObdBox = null;
-        if (crStripOn()) {
+        if (crStripOn() && prefs.getBoolean("v1_show_speed", true)) {
             crStripBox = crGlass(26);
             crStripV = new Cristal.Speed(this, s * crStripH / 74f, true, LIGHT, RED);
             crStripV.setUnit(useMph());
@@ -18822,6 +18952,22 @@ public class Main extends Activity {
     private void v1LockedInfo(LinearLayout body) {
         LinearLayout c = section(body, "Moha's Theme");
         row(c, "Moha's Theme", "El aspecto de LH's Track es fijo: mapa a pantalla completa, cristal y modo noche con las luces del coche.", null, null);
+        LinearLayout p = section(body, "Personalizar la pantalla de inicio");
+        v1Toggle(p, "Reproductor de música", "El globo con la carátula, el título y los botones (música del USB)", "v1_player", true);
+        v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio debajo de la hora", "v1_show_trip", true);
+        v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
+        v1Toggle(p, "Fecha en el reloj", "El día de la semana y el mes", "v1_show_date", true);
+        v1Toggle(p, "Brújula", "Abajo a la izquierda", "v1_show_compass", true);
+        v1Toggle(p, "Velocímetro", "Abajo en el centro", "v1_show_speed", true);
+        row(p, "Elegir música del USB", "Carpetas y canciones del USB o de la memoria", null, new Runnable() { public void run() { v1MusicBrowser(); } });
+    }
+
+    private void v1Toggle(LinearLayout sec, String t, String d, final String key, boolean def) {
+        toggle(sec, t, d, prefs.getBoolean(key, def), new IntCb() { public void on(int i) {
+            prefs.edit().putBoolean(key, i == 1).apply();
+            rebuild();
+            showSettings(settingsCat);
+        }});
     }
 
     private void catAbout(LinearLayout body) {

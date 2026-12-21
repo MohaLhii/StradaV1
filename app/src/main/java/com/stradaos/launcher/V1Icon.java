@@ -15,10 +15,13 @@ final class V1Icon extends View {
     static boolean has(String fn) {
         return "nav".equals(fn) || "carplay".equals(fn) || "aa".equals(fn) || "obd".equals(fn) || "carset".equals(fn)
             || "nav_home".equals(fn) || "nav_work".equals(fn) || "apps".equals(fn) || "settings".equals(fn)
-            || "music".equals(fn) || "phone".equals(fn) || "bt".equals(fn) || "cam".equals(fn) || "radio".equals(fn);
+            || "music".equals(fn) || "phone".equals(fn) || "bt".equals(fn) || "cam".equals(fn) || "radio".equals(fn)
+            || fn.startsWith("m_");
     }
 
-    private final String fn;
+    private String fn;
+
+    void setFn(String f) { if (!f.equals(fn)) { fn = f; invalidate(); } }
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final RectF r = new RectF();
@@ -88,6 +91,30 @@ final class V1Icon extends View {
             case "apps": {   // cuadrícula de 3 × 3
                 p.setStyle(Paint.Style.FILL);
                 for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) c.drawCircle(6 + i * 6, 6 + j * 6, 1.9f, p);
+                break;
+            }
+            case "m_play": {
+                p.setStyle(Paint.Style.FILL);
+                path.moveTo(7, 4.5f); path.lineTo(20, 12); path.lineTo(7, 19.5f); path.close(); c.drawPath(path, p);
+                break;
+            }
+            case "m_pause": {
+                p.setStyle(Paint.Style.FILL);
+                r.set(6, 4.5f, 10, 19.5f); c.drawRoundRect(r, 1, 1, p); r.set(14, 4.5f, 18, 19.5f); c.drawRoundRect(r, 1, 1, p);
+                break;
+            }
+            case "m_next": case "m_prev": {
+                if ("m_prev".equals(fn)) { c.scale(-1, 1, 12, 12); }
+                p.setStyle(Paint.Style.FILL);
+                path.moveTo(4, 5); path.lineTo(15, 12); path.lineTo(4, 19); path.close(); c.drawPath(path, p);
+                r.set(16, 5, 19.5f, 19); c.drawRoundRect(r, 1, 1, p);
+                break;
+            }
+            case "m_note": {
+                p.setStyle(Paint.Style.FILL);
+                c.drawCircle(8, 17.5f, 3, p); c.drawCircle(17, 15.5f, 3, p);
+                r.set(9.6f, 4, 11, 17.5f); c.drawRect(r, p); r.set(18.6f, 3, 20, 15.5f); c.drawRect(r, p);
+                path.moveTo(9.6f, 4); path.lineTo(20, 2); path.lineTo(20, 5.5f); path.lineTo(9.6f, 7.5f); path.close(); c.drawPath(path, p);
                 break;
             }
             case "settings": {   // StradaV1: engranaje macizo de 8 dientes, con el agujero en el centro
