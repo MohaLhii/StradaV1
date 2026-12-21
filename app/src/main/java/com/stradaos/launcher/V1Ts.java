@@ -135,5 +135,19 @@ final class V1Ts implements ServiceConnection {
 
     boolean fresh() { return base != null && System.currentTimeMillis() - at < 5000; }
 
+    /** Consumo medio en L/100 km (índice 11, AveOil), con la escala adivinada (×1, ×10 o ×100), o NaN. */
+    float aveL100() {
+        int v = get(11);
+        if (v == Integer.MIN_VALUE || v <= 0) return Float.NaN;
+        float l = v < 30 ? v : v < 400 ? v / 10f : v < 4000 ? v / 100f : Float.NaN;
+        return l >= 2 && l <= 30 ? l : Float.NaN;
+    }
+
+    /** Autonomía en km (índice 13, EndurOil), o -1. */
+    int rangeKm() {
+        int v = get(13);
+        return v > 0 && v < 2000 ? v : -1;
+    }
+
     int get(int i) { int[] v = base; return fresh() && v != null && i < v.length ? v[i] : Integer.MIN_VALUE; }
 }

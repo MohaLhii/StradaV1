@@ -7842,7 +7842,8 @@ public class Main extends Activity {
             float km = prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0;
             {
                 java.util.Locale es = new java.util.Locale("es", "ES");
-                v1IdleTrip.setText(String.format(es, "Viaje  %.1f km   ·   %.1f L/100", km, v1L100()));
+                float l100 = v1ts != null ? v1ts.aveL100() : Float.NaN;   // el consumo medio del coche, si llega
+                v1IdleTrip.setText(String.format(es, "Viaje  %.1f km   ·   %.1f L/100", km, Float.isNaN(l100) ? v1L100() : l100));
                 v1IdleTrip.setVisibility(View.VISIBLE);
             }
         }
@@ -7931,6 +7932,21 @@ public class Main extends Activity {
         long t0 = prefs.getLong("v1_trip_t0", 0), last = prefs.getLong("v1_trip_last", 0);
         if (t0 > 0 && System.currentTimeMillis() - last > V1_TRIP_END_MS) v1EndTrip();
         h.postDelayed(this, 30000);
+    }};
+
+    /** StradaV1: repostaje: si la autonomía del coche sube de golpe (60 km o más), pide el precio del litro. */
+    private final Runnable v1RefuelCheck = new Runnable() { public void run() {
+        h.removeCallbacks(this);
+        int r = v1ts != null ? v1ts.rangeKm() : -1;
+        if (r > 0) {
+            int last = prefs.getInt("v1_range_last", -1);
+            prefs.edit().putInt("v1_range_last", r).apply();
+            if (last > 0 && r - last >= 60) {
+                toast("Has repostado: pon el precio del litro");
+                try { v1EditFuel(); } catch (Throwable ignored) { }
+            }
+        }
+        h.postDelayed(this, 15000);
     }};
 
     private float v1L100() { return prefs.getFloat("v1_l100", 5.0f); }
@@ -8060,6 +8076,8 @@ public class Main extends Activity {
         v1RenderTemp();
         h.removeCallbacks(v1TripCheck);
         h.postDelayed(v1TripCheck, 5000);
+        h.removeCallbacks(v1RefuelCheck);
+        h.postDelayed(v1RefuelCheck, 20000);
         place(board, row, 0, boardH - CR_M - 46 - 4, 56, 50);
         row.setTranslationX(crEdgeL * s);
         v1Hud = row;
