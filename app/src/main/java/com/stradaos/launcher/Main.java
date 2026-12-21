@@ -7881,6 +7881,8 @@ public class Main extends Activity {
     private void v1RenderTemp() {
         if (v1TempTv == null) return;
         int t = fyt != null ? fyt.tempDeci : Integer.MIN_VALUE;
+        if (V1_LOCKED && v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE) v1RenderIdle();
+        if (V1_LOCKED) t = Integer.MIN_VALUE;   // StradaV1: la temperatura va en el reloj del centro, no arriba a la derecha
         if (t == Integer.MIN_VALUE) { v1TempTv.setVisibility(View.GONE); crPillFitLater(); return; }
         if (v1TempTv.getVisibility() != View.VISIBLE) { v1TempTv.setVisibility(View.VISIBLE); crPillFitLater(); }
         v1TempTv.setText(String.format(java.util.Locale.ROOT, "%.0f °C", t / 10f));
@@ -8235,7 +8237,8 @@ public class Main extends Activity {
         v1TempTv = crTv("", 15, false, true);
         v1TempTv.setGravity(Gravity.CENTER);
         row.addView(v1TempTv, new LinearLayout.LayoutParams((int) (60 * s), -1));
-        int v1Extra = 128 + 60;
+        if (V1_LOCKED) v1TempTv.setVisibility(View.GONE);
+        int v1Extra = V1_LOCKED ? 128 : 128 + 60;
         boolean wx = prefs.getBoolean("weather_on", true);
         crWxTv = null; crWxIc = null;
         if (wx) {
@@ -8248,6 +8251,7 @@ public class Main extends Activity {
             crWxTv.setPadding((int) (8 * s), 0, 0, 0);
             w.addView(crWxTv);
             row.addView(w, new LinearLayout.LayoutParams((int) (84 * s), -1));
+            if (V1_LOCKED) w.setVisibility(View.GONE);   // StradaV1: la temperatura ya sale en el reloj del centro
             w.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { crShow("wx"); } });
         }
         LinearLayout st = new LinearLayout(this);
@@ -8268,8 +8272,8 @@ public class Main extends Activity {
         }
         row.addView(st, new LinearLayout.LayoutParams(-2, -1));
         crPillSt = st;
-        crPillWx = wx;
-        crPillW = 16 + (wx ? 84 : 0) + n * 36 + v1Extra;
+        crPillWx = wx && !V1_LOCKED;
+        crPillW = 16 + (crPillWx ? 84 : 0) + n * 36 + v1Extra;
         row.setPadding((int) (8 * s), 0, (int) (8 * s), 0);
         g.addView(row, new FrameLayout.LayoutParams(-1, -1));
         if (!wx && n == 0) { crPillW = 0; g.setVisibility(View.GONE); }
