@@ -1018,6 +1018,12 @@ public class Main extends Activity {
                 }
                 // 2.53: mapa-mem:MB cambia la memoria de las teselas (para medir el mapa a pantalla completa)
                 else if ("pantalla-info".equals(v)) v1HeadUnitInfo();
+                else if ("musica-elegir".equals(v)) v1MusicBrowser();
+                else if ("musica-demo".equals(v)) {
+                    if (v1music == null) v1music = new V1Music(this);
+                    java.util.Map<File, List<File>> f = V1Music.scan();
+                    if (!f.isEmpty()) v1music.playQueue(f.values().iterator().next(), 0);
+                }
                 else if (v.startsWith("mapa-archivo:")) { prefs.edit().putString("map_file", v.substring(13)).apply(); LiveMapView.loadFile(Main.this); Guard.log("mapa-archivo: " + (LiveMapView.fileMap != null ? "ok" : LiveMapView.fileErr)); rebuild(); }
                 else if (v.startsWith("mapa-mem:")) { if (SDK >= 21) LiveMapView.mem.resize(Integer.parseInt(v.substring(9)) * 1024 * 1024); }
                 // 2.46: Mirage Glass. mirage-fondo abre la ventana del fondo; mirage-tocar:x,y toca el video de su ventana;
@@ -17474,6 +17480,7 @@ public class Main extends Activity {
 
     /** Barra de apps: cómo se ve la barra, qué abre cada botón y el cajón. */
     private void catDock(LinearLayout body) {
+        if (V1_LOCKED) v1Personal(body);
         themeBanner(body);
         final String tid = themeId();
         LinearLayout lay = section(body, "Diseño de la barra");
@@ -18317,6 +18324,11 @@ public class Main extends Activity {
     }
 
     private void catMusic(LinearLayout body) {
+        if (V1_LOCKED) {
+            LinearLayout m = section(body, "Reproductor de LH's Track");
+            v1Toggle(m, "Reproductor en el inicio", "El globo con la carátula, el título y los botones", "v1_player", true);
+            row(m, "Elegir música del USB", "Carpetas y canciones del USB o de la memoria", null, new Runnable() { public void run() { v1MusicBrowser(); } });
+        }
         LinearLayout ma = section(body, "App de música");
         row(ma, "App de música preferida", "Se abre al tocar el reproductor del inicio", autoLabel("music_app", MUSIC_PKGS, "Toca para elegir"),
             new Runnable() { public void run() { pickFor("music_app", "Música"); } });
@@ -18952,6 +18964,10 @@ public class Main extends Activity {
     private void v1LockedInfo(LinearLayout body) {
         LinearLayout c = section(body, "Moha's Theme");
         row(c, "Moha's Theme", "El aspecto de LH's Track es fijo: mapa a pantalla completa, cristal y modo noche con las luces del coche.", null, null);
+    }
+
+    /** StradaV1: qué se ve en la pantalla de inicio (al principio de «Barra y botones»). */
+    private void v1Personal(LinearLayout body) {
         LinearLayout p = section(body, "Personalizar la pantalla de inicio");
         v1Toggle(p, "Reproductor de música", "El globo con la carátula, el título y los botones (música del USB)", "v1_player", true);
         v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio debajo de la hora", "v1_show_trip", true);

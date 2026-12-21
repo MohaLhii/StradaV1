@@ -47,6 +47,15 @@ jobs:
           name: apk
       - name: Mapa de España (mapsforge)
         run: curl -sSfL -o spain.map https://download.mapsforge.org/maps/v5/europe/spain.map && ls -la spain.map
+      - name: Canciones de prueba
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+          ffmpeg -y -loglevel error -f lavfi -i "color=c=0xC62828:s=300x300" -frames:v 1 cover.jpg
+          for n in 1 2 3; do
+            ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=$((300+n*100)):duration=40" -i cover.jpg -map 0:a -map 1:v -c:a libmp3lame -b:a 96k -c:v mjpeg -id3v2_version 3 \
+              -metadata title="Cancion de prueba $n" -metadata artist="LH's Track" -metadata:s:v comment="Cover (front)" "pista$n.mp3"
+          done
+          ls -la *.mp3
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

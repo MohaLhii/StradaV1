@@ -42,5 +42,17 @@ adb shell cmd uimode night yes >/dev/null 2>&1 || true
 sleep 6
 lugar 05-castellon-noche -0.0400 39.9860
 adb shell cmd uimode night no >/dev/null 2>&1 || true
+# reproductor interno
+if ls pista*.mp3 >/dev/null 2>&1; then
+  adb shell mkdir -p "/sdcard/Music/Rock_Golf"
+  for f in pista*.mp3; do adb push "$f" "/sdcard/Music/Rock_Golf/$f" >/dev/null; done
+  pos -0.0400 39.9860
+  go inicio 8;                 shot 08-reproductor-vacio
+  go musica-demo 8; go inicio 6; shot 09-reproductor-sonando
+  go musica-elegir 10;         shot 10-musica-carpetas
+  adb shell input keyevent 4; sleep 2
+  go ajustes:4 6;              shot 11-personalizar
+  adb shell input keyevent 4; sleep 2
+fi
 adb logcat -d | grep -E "FATAL EXCEPTION" -A15 > "$OUT/errores.txt" || true
 adb logcat -d | grep -iE "mapa-archivo|OfflineMap|LiveMap" | tail -40 > "$OUT/mapa.txt" || true
