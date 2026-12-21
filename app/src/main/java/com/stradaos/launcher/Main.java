@@ -8110,20 +8110,7 @@ public class Main extends Activity {
             sb.append("Modelo: ").append(android.os.Build.MODEL).append(" · ").append(android.os.Build.DEVICE).append('\n');
             sb.append("Placa: ").append(android.os.Build.BOARD).append(" · ").append(android.os.Build.HARDWARE).append('\n');
             sb.append("Android ").append(android.os.Build.VERSION.RELEASE).append(" · ").append(android.os.Build.DISPLAY).append("\n\n");
-            sb.append("— Propiedades —\n");
-            try {
-                Process pr = Runtime.getRuntime().exec("getprop");
-                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(pr.getInputStream()));
-                String ln; int n = 0;
-                String[] keys = {"platform", "customer", "mcu", "can", "car", "fyt", "syu", "hct", "mtc", "ts.", "tw.", "qf", "zxw", "yf", "ui.ver", "version", "product.model", "board", "factory", "sys.ver"};
-                while ((ln = br.readLine()) != null && n < 80) {
-                    String l = ln.toLowerCase(java.util.Locale.ROOT);
-                    if (l.contains("ro.build.fingerprint") || l.contains("dalvik") || l.contains("gsm.") || l.contains("wifi")) continue;
-                    for (String k : keys) if (l.contains(k)) { sb.append(ln.replace("]: [", " = ").replace("[", "").replace("]", "")).append('\n'); n++; break; }
-                }
-                br.close();
-            } catch (Throwable e) { sb.append("(no se pudieron leer: ").append(e).append(")\n"); }
-            sb.append("\n— Apps del sistema y del coche —\n");
+            sb.append("— Apps del sistema y del coche —\n");
             try {
                 java.util.List<android.content.pm.ApplicationInfo> apps = getPackageManager().getInstalledApplications(0);
                 java.util.List<String> names = new ArrayList<String>();
@@ -8142,6 +8129,19 @@ public class Main extends Activity {
                 String cs = prefs.getString("carset_cn", "");
                 if (cs.length() > 0) sb.append("\nBotón «Coche»: ").append(cs).append('\n');
             } catch (Throwable e) { sb.append("(").append(e).append(")\n"); }
+            sb.append("\n— Propiedades —\n");
+            try {
+                Process pr = Runtime.getRuntime().exec("getprop");
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(pr.getInputStream()));
+                String ln; int n = 0;
+                String[] keys = {"platform", "customer", "mcu", "can", "car", "fyt", "syu", "hct", "mtc", "ts.", "tw.", "qf", "zxw", "yf", "ui.ver", "product.model", "board", "factory", "sys.ver"};
+                while ((ln = br.readLine()) != null && n < 80) {
+                    String l = ln.toLowerCase(java.util.Locale.ROOT);
+                    if (l.contains("ro.build.fingerprint") || l.contains("dalvik") || l.contains("gsm.") || l.contains("wifi") || l.contains("ro.build.version.") || l.contains("crypto")) continue;
+                    for (String k : keys) if (l.contains(k)) { sb.append(ln.replace("]: [", " = ").replace("[", "").replace("]", "")).append('\n'); n++; break; }
+                }
+                br.close();
+            } catch (Throwable e) { sb.append("(no se pudieron leer: ").append(e).append(")\n"); }
             h.post(new Runnable() { public void run() { tv.setText(sb); } });
         }}).start();
     }
