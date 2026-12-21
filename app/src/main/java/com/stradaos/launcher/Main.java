@@ -8047,7 +8047,7 @@ public class Main extends Activity {
      */
     private void v1CanExplorer() {
         if (fyt == null) {
-            if (!Fyt.detect(this)) { toast("Esta pantalla no es FYT: no se pueden leer los datos de la caja CAN"); return; }
+            if (!Fyt.detect(this)) { v1HeadUnitInfo(); return; }
             prefs.edit().putString("hw", "auto").apply();
             toast("Activando los datos del coche… vuelve a mantener pulsada la brújula en 5 s");
             rebuild();
@@ -8087,6 +8087,62 @@ public class Main extends Activity {
         new TB(this, dlg()).setTitle("Datos de la caja CAN").setView(sv)
             .setPositiveButton("Cerrar", null).show();
         h.postDelayed(tick[0], 800);
+    }
+
+    /**
+     * StradaV1: la pantalla no es FYT. Enseña qué pantalla es (propiedades del sistema) y qué apps del coche tiene,
+     * para saber por dónde manda la caja CAN el consumo, los km, etc.
+     */
+    private void v1HeadUnitInfo() {
+        final TextView tv = new TextView(this);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 13 * s);
+        tv.setTypeface(Typeface.MONOSPACE);
+        int pd = (int) (14 * s);
+        tv.setPadding(pd, pd, pd, pd);
+        tv.setText("Buscando…");
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        new TB(this, dlg()).setTitle("Datos de la pantalla").setView(sv).setPositiveButton("Cerrar", null).show();
+        new Thread(new Runnable() { public void run() {
+            final StringBuilder sb = new StringBuilder();
+            sb.append("Marca: ").append(android.os.Build.MANUFACTURER).append(" · ").append(android.os.Build.BRAND).append('\n');
+            sb.append("Modelo: ").append(android.os.Build.MODEL).append(" · ").append(android.os.Build.DEVICE).append('\n');
+            sb.append("Placa: ").append(android.os.Build.BOARD).append(" · ").append(android.os.Build.HARDWARE).append('\n');
+            sb.append("Android ").append(android.os.Build.VERSION.RELEASE).append(" · ").append(android.os.Build.DISPLAY).append("\n\n");
+            sb.append("— Propiedades —\n");
+            try {
+                Process pr = Runtime.getRuntime().exec("getprop");
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(pr.getInputStream()));
+                String ln; int n = 0;
+                String[] keys = {"platform", "customer", "mcu", "can", "car", "fyt", "syu", "hct", "mtc", "ts.", "tw.", "qf", "zxw", "yf", "ui.ver", "version", "product.model", "board", "factory", "sys.ver"};
+                while ((ln = br.readLine()) != null && n < 80) {
+                    String l = ln.toLowerCase(java.util.Locale.ROOT);
+                    if (l.contains("ro.build.fingerprint") || l.contains("dalvik") || l.contains("gsm.") || l.contains("wifi")) continue;
+                    for (String k : keys) if (l.contains(k)) { sb.append(ln.replace("]: [", " = ").replace("[", "").replace("]", "")).append('\n'); n++; break; }
+                }
+                br.close();
+            } catch (Throwable e) { sb.append("(no se pudieron leer: ").append(e).append(")\n"); }
+            sb.append("\n— Apps del sistema y del coche —\n");
+            try {
+                java.util.List<android.content.pm.ApplicationInfo> apps = getPackageManager().getInstalledApplications(0);
+                java.util.List<String> names = new ArrayList<String>();
+                String[] ok = {"can", "car", "mcu", "syu", "hct", "microntek", "tw", "ts", "qf", "zxw", "yf", "xy", "bt", "radio", "setting", "service", "launcher", "vehicle", "obd", "ms"};
+                for (android.content.pm.ApplicationInfo a : apps) {
+                    String pk = a.packageName;
+                    if (pk.startsWith("com.google") || pk.startsWith("com.android.") && !pk.contains("car") || pk.startsWith("android") || pk.startsWith("com.stradaos")) continue;
+                    boolean sys = (a.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+                    String l = pk.toLowerCase(java.util.Locale.ROOT);
+                    boolean hit = false;
+                    for (String k : ok) if (l.contains(k)) { hit = true; break; }
+                    if (sys && hit || l.contains("can") || l.contains("car")) names.add(pk + (sys ? "" : "  (instalada)"));
+                }
+                java.util.Collections.sort(names);
+                for (String nm : names) sb.append(nm).append('\n');
+                String cs = prefs.getString("carset_cn", "");
+                if (cs.length() > 0) sb.append("\nBotón «Coche»: ").append(cs).append('\n');
+            } catch (Throwable e) { sb.append("(").append(e).append(")\n"); }
+            h.post(new Runnable() { public void run() { tv.setText(sb); } });
+        }}).start();
     }
 
     /** «Aceite: 3.240 km» desde el último cambio (o «configurar»). */
