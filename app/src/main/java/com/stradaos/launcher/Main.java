@@ -18987,7 +18987,7 @@ public class Main extends Activity {
                 prefs.edit().putString("clock", i == 1 ? "12" : i == 2 ? "24" : "auto").apply(); updateClock(); showSettings(settingsCat);
             }});
         v1Toggle(p, "Reproductor de música", "El globo con la carátula, el título y los botones (música del USB)", "v1_player", true);
-        v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio debajo de la hora", "v1_show_trip", true);
+        v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio, encima de la hora", "v1_show_trip", true);
         v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
         v1Toggle(p, "Fecha en el reloj", "El día de la semana y el mes", "v1_show_date", true);
         v1Toggle(p, "Brújula", "Abajo a la izquierda", "v1_show_compass", true);
