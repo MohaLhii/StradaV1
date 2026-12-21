@@ -166,8 +166,31 @@ final class Fyt implements ServiceConnection {
         }});
     }
 
+    // ───────────────────────── StradaV1: explorador de datos de la caja CAN ─────────────────────────
+    // Para encontrar en qué código manda la caja el consumo medio, los km del viaje, etc. (cada coche usa los suyos).
+
+    /** Valores recibidos al explorar: «módulo:código» → valores. */
+    final java.util.concurrent.ConcurrentHashMap<String, int[]> seen = new java.util.concurrent.ConcurrentHashMap<String, int[]>();
+    private boolean exploring;
+    private final Callback[] exCb = new Callback[8];
+
+    /** Escucha todos los códigos 0…1199 de los módulos 0 a 7. */
+    void explore() {
+        IBinder tk;
+        synchronized (this) { tk = toolkit; }
+        if (tk == null || exploring) return;
+        exploring = true;
+        for (int m = 0; m < 8; m++) {
+            IBinder mod = module(tk, m);
+            if (mod == null) continue;
+            exCb[m] = new Callback(m);
+            for (int c = 0; c < 1200; c++) register(mod, exCb[m], c);
+        }
+    }
+
     private void onValue(int module, int code, int[] v) {
         if (v == null || v.length == 0) return;
+        if (exploring) seen.put(module + ":" + code, v.clone());
         int x = v[0];
         if (module == M_MAIN && code == C_VOLT) {
             voltDeci = x >= 60 && x <= 200 ? x : -1;          // 6–20 V; fuera de eso, dato inválido

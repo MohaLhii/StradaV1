@@ -1743,6 +1743,9 @@ public class Main extends Activity {
             prefs.edit().putBoolean("v1_init9", true).putInt("dock_count", 3).putString("dock_0", "fn:carplay")
                 .putString("dock_1", "fn:obd").putString("dock_2", "fn:carset").apply();
         }
+        if (!prefs.getBoolean("v1_init11", false)) {   // StradaV1: leer los datos de la pantalla FYT (temperatura exterior…)
+            prefs.edit().putBoolean("v1_init11", true).putString("hw", "auto").apply();
+        }
         if (!prefs.getBoolean("v1_init10", false)) {   // StradaV1: el mínimo son 4 botones: el 4.º es «Apps», que ya va fijo abajo
             prefs.edit().putBoolean("v1_init10", true).putInt("dock_count", 4).putString("dock_0", "fn:carplay")
                 .putString("dock_1", "fn:obd").putString("dock_2", "fn:carset").putString("dock_3", "fn:apps").apply();
@@ -8008,6 +8011,7 @@ public class Main extends Activity {
             }
         };
         compass.setAlpha(0.85f);
+        compass.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { v1CanExplorer(); return true; } });
         row.addView(compass, new LinearLayout.LayoutParams((int) (46 * s), (int) (46 * s)));
         v1RenderOil();
         v1RenderTemp();
@@ -8017,6 +8021,54 @@ public class Main extends Activity {
         row.setTranslationX(crEdgeL * s);
         v1Hud = row;
         v1RenderOil();
+    }
+
+    /**
+     * StradaV1: explorador de la caja CAN (mantener pulsada la brújula). Escucha todos los códigos de com.syu.ms y los
+     * enseña con su valor, para encontrar el consumo medio, los km del viaje… comparándolos con el cuadro del coche.
+     */
+    private void v1CanExplorer() {
+        if (fyt == null) {
+            if (!Fyt.detect(this)) { toast("Esta pantalla no es FYT: no se pueden leer los datos de la caja CAN"); return; }
+            prefs.edit().putString("hw", "auto").apply();
+            toast("Activando los datos del coche… vuelve a mantener pulsada la brújula en 5 s");
+            rebuild();
+            return;
+        }
+        fyt.explore();
+        final TextView tv = new TextView(this);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 14 * s);
+        tv.setTypeface(Typeface.MONOSPACE);
+        int pd = (int) (14 * s);
+        tv.setPadding(pd, pd, pd, pd);
+        final android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        final Runnable[] tick = new Runnable[1];
+        tick[0] = new Runnable() { public void run() {
+            java.util.TreeMap<String, int[]> m = new java.util.TreeMap<String, int[]>(new java.util.Comparator<String>() {
+                public int compare(String a, String b) {
+                    String[] x = a.split(":"), y = b.split(":");
+                    int d = Integer.parseInt(x[0]) - Integer.parseInt(y[0]);
+                    return d != 0 ? d : Integer.parseInt(x[1]) - Integer.parseInt(y[1]);
+                }
+            });
+            m.putAll(fyt.seen);
+            StringBuilder sb = new StringBuilder("Caja CAN tipo " + fyt.canType + " · " + m.size() + " datos\n\n");
+            for (java.util.Map.Entry<String, int[]> e : m.entrySet()) {
+                int[] v = e.getValue();
+                boolean zero = true;
+                for (int x : v) if (x != 0) { zero = false; break; }
+                if (zero) continue;
+                sb.append(e.getKey()).append(" = ");
+                for (int i = 0; i < Math.min(v.length, 8); i++) sb.append(i > 0 ? ", " : "").append(v[i]);
+                sb.append('\n');
+            }
+            tv.setText(sb);
+            if (tv.isAttachedToWindow()) h.postDelayed(tick[0], 1000);
+        }};
+        new TB(this, dlg()).setTitle("Datos de la caja CAN").setView(sv)
+            .setPositiveButton("Cerrar", null).show();
+        h.postDelayed(tick[0], 800);
     }
 
     /** «Aceite: 3.240 km» desde el último cambio (o «configurar»). */
