@@ -7764,7 +7764,8 @@ public class Main extends Activity {
     private boolean v1Idle, v1Swallow;
 
     /** Reposo: la hora grande y la temperatura exterior del coche (o la del tiempo si el coche no la da). */
-    private TextView v1IdleDate;
+    private TextView v1IdleDate, v1IdleTrip;
+    private long v1TripShown;
 
     private void v1BuildIdleBox() {
         // StradaV1: reloj en el centro, arriba: hora grande y fina, y debajo el día y la temperatura de fuera
@@ -7791,6 +7792,14 @@ public class Main extends Activity {
         row.addView(v1IdleTemp, tl);
         col.addView(v1IdleClock);
         col.addView(row);
+        // StradaV1: el viaje desde que arrancó el coche: km y consumo medio (estimado hasta leerlo del coche)
+        v1IdleTrip = crTv("", 17, true, true);
+        v1IdleTrip.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * s);
+        v1IdleTrip.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams trl = new LinearLayout.LayoutParams(-2, -2);
+        trl.topMargin = (int) (4 * s);
+        trl.gravity = Gravity.CENTER_HORIZONTAL;
+        col.addView(v1IdleTrip, trl);
         g.addView(col, new FrameLayout.LayoutParams(-2, -2));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
@@ -7823,6 +7832,16 @@ public class Main extends Activity {
             : (crWxTv != null && crWxTv.getText().length() > 0 && !crWxTv.getText().toString().contains("-") ? crWxTv.getText().toString() : "");
         v1IdleTemp.setText(temp);
         v1IdleTemp.setVisibility(temp.length() > 0 ? View.VISIBLE : View.GONE);
+        if (v1IdleTrip != null) {
+            v1TripShown = System.currentTimeMillis();
+            float km = prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0;
+            if (km < 0.1f) v1IdleTrip.setVisibility(View.GONE);
+            else {
+                java.util.Locale es = new java.util.Locale("es", "ES");
+                v1IdleTrip.setText(String.format(es, "%.1f km   ·   %.1f L/100", km, v1L100()));
+                v1IdleTrip.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     /** Lo que flota sobre el mapa (la guía de la ruta, si hay, se queda a la vista). */
@@ -7900,6 +7919,7 @@ public class Main extends Activity {
         android.content.SharedPreferences.Editor e = prefs.edit();
         if (prefs.getLong("v1_trip_t0", 0) == 0) e.putLong("v1_trip_t0", now).putFloat("v1_trip_m", 0);
         e.putFloat("v1_trip_m", prefs.getFloat("v1_trip_m", 0) + m).putLong("v1_trip_last", now).apply();
+        if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE && now - v1TripShown > 3000) v1RenderIdle();
     }
 
     private final Runnable v1TripCheck = new Runnable() { public void run() {
