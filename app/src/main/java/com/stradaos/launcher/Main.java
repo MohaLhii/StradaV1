@@ -1020,7 +1020,7 @@ public class Main extends Activity {
                 else if ("pantalla-info".equals(v)) v1HeadUnitInfo();
                 else if ("musica-elegir".equals(v)) v1MusicBrowser();
                 else if ("musica-demo".equals(v)) {
-                    if (v1music == null) v1music = new V1Music(this);
+                    if (v1music == null) v1music = new V1Music(Main.this);
                     java.util.Map<File, List<File>> f = V1Music.scan();
                     if (!f.isEmpty()) v1music.playQueue(f.values().iterator().next(), 0);
                 }
