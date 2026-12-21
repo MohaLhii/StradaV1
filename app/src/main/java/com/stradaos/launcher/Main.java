@@ -1017,6 +1017,7 @@ public class Main extends Activity {
                     if (n >= 0 && n < FREE_THEMES.length) applyFreeTheme(FREE_THEMES[n]);
                 }
                 // 2.53: mapa-mem:MB cambia la memoria de las teselas (para medir el mapa a pantalla completa)
+                else if ("pantalla-info".equals(v)) v1HeadUnitInfo();
                 else if (v.startsWith("mapa-archivo:")) { prefs.edit().putString("map_file", v.substring(13)).apply(); LiveMapView.loadFile(Main.this); Guard.log("mapa-archivo: " + (LiveMapView.fileMap != null ? "ok" : LiveMapView.fileErr)); rebuild(); }
                 else if (v.startsWith("mapa-mem:")) { if (SDK >= 21) LiveMapView.mem.resize(Integer.parseInt(v.substring(9)) * 1024 * 1024); }
                 // 2.46: Mirage Glass. mirage-fondo abre la ventana del fondo; mirage-tocar:x,y toca el video de su ventana;
