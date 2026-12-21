@@ -34,6 +34,7 @@ lugar() {   # nombre lon lat
   go explorar:0 3
 }
 go pantalla-info 8; shot 00-pantalla-info; adb shell input keyevent 4; sleep 2
+go viaje-demo 6; shot 12-fin-viaje; adb shell input keyevent 4; sleep 2
 lugar 01-alcora -0.2004 40.0663
 lugar 02-castellon -0.0400 39.9860
 lugar 03-vilareal -0.1006 39.9383

@@ -1019,6 +1019,7 @@ public class Main extends Activity {
                 // 2.53: mapa-mem:MB cambia la memoria de las teselas (para medir el mapa a pantalla completa)
                 else if ("pantalla-info".equals(v)) v1HeadUnitInfo();
                 else if ("musica-elegir".equals(v)) v1MusicBrowser();
+                else if ("viaje-demo".equals(v)) v1ShowTrip(29.2f, 35, 5.9f, true, 29.2f * 5.9f / 100f, 29.2f * 5.9f / 100f * v1Price());
                 else if ("musica-demo".equals(v)) {
                     if (v1music == null) v1music = new V1Music(Main.this);
                     java.util.Map<File, List<File>> f = V1Music.scan();
@@ -8158,29 +8159,33 @@ public class Main extends Activity {
 
     private void v1EndTrip() {
         long t0 = prefs.getLong("v1_trip_t0", 0), last = prefs.getLong("v1_trip_last", 0);
-        float km = prefs.getFloat("v1_trip_m", 0) / 1000f;
+        float km = v1TripKm(prefs.getFloat("v1_trip_m", 0) / 1000f);
         prefs.edit().putLong("v1_trip_t0", 0).putFloat("v1_trip_m", 0).apply();
         if (km < 0.5f || t0 == 0) return;
         long min = Math.max(1, (last - t0) / 60000);
-        float litres = km * v1L100() / 100f, euros = litres * v1Price();
+        float car = v1ts != null ? v1ts.aveL100() : Float.NaN;   // StradaV1: consumo del ordenador de a bordo, si llega
+        boolean real = !Float.isNaN(car);
+        float l100 = real ? car : v1L100();
+        float litres = km * l100 / 100f, euros = litres * v1Price();
         try {   // registro: los últimos 100 viajes
             org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
             org.json.JSONObject o = new org.json.JSONObject();
-            o.put("t", t0); o.put("km", km); o.put("min", min); o.put("l100", v1L100()); o.put("eur", euros);
+            o.put("t", t0); o.put("km", km); o.put("min", min); o.put("l100", l100); o.put("eur", euros);
             a.put(o);
             org.json.JSONArray b = new org.json.JSONArray();
             for (int i = Math.max(0, a.length() - 100); i < a.length(); i++) b.put(a.get(i));
             prefs.edit().putString("v1_trips", b.toString()).apply();
         } catch (Throwable ignored) { }
-        v1ShowTrip(km, min, litres, euros);
+        v1ShowTrip(km, min, l100, real, litres, euros);
     }
 
     private static String v1Dur(long min) { return min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min"; }
 
-    private void v1ShowTrip(float km, long min, float litres, float euros) {
+    private void v1ShowTrip(float km, long min, float l100, boolean real, float litres, float euros) {
         java.util.Locale es = new java.util.Locale("es", "ES");
-        String msg = String.format(es, "🛣  %.1f km\n⏱  %s\n⛽  %.1f L/100 km  ·  %.2f L\n💶  %.2f €  (a %.3f €/L)\n\nConsumo estimado (sin OBD).",
-            km, v1Dur(min), v1L100(), litres, euros, v1Price());
+        String msg = String.format(es, "🛣  %.1f km\n⏱  %s   ·   %.0f km/h de media\n⛽  %.1f L/100 km  ·  %.2f L\n💶  %.2f €  (a %.3f €/L)\n\n%s",
+            km, v1Dur(min), km / (min / 60f), l100, litres, euros, v1Price(),
+            real ? "Consumo del ordenador de a bordo del coche." : "Consumo estimado (el coche no lo ha enviado).");
         try {
             new TB(this, dlg()).setTitle("Resumen del viaje").setMessage(msg)
                 .setPositiveButton("OK", null)
