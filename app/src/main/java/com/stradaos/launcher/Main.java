@@ -4289,6 +4289,7 @@ public class Main extends Activity {
             paintLimitSign();   // 2.48: el límite de la vía también se ve sin ruta
             if (camBadgeTv != null) camBadgeTv.setVisibility(View.GONE);
             if (crPill != null && !v1Idle && crPill.getVisibility() == View.GONE) crPill.setVisibility(View.VISIBLE);
+            if (v1IdleBox != null && v1IdleBox.getVisibility() != View.VISIBLE) v1ClockVis();
             mapTagBox.setVisibility(V1_LOCKED && mapTagBox == crSearch ? View.GONE : View.VISIBLE);
             return;
         }
@@ -4342,6 +4343,7 @@ public class Main extends Activity {
     /** StradaV1: «Llegada 19:42 · 23 min · 18 km», la maniobra siguiente y el radar a menos de 1 km. */
     private void v1NavExtras(Nav.Route r, boolean mph) {
         if (crPill != null) crPill.setVisibility(View.GONE);   // el cartel ocupa toda la parte de arriba
+        if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE && !v1Idle) v1IdleBox.setVisibility(View.GONE);
         if (navEtaTv != null && v1NextBox != null) {
             long min = Math.max(1, Math.round(Nav.remDurS / 60.0));
             String t = min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min";
@@ -7743,6 +7745,7 @@ public class Main extends Activity {
         v1BuildHud();
         v1BuildIdleBox();
         v1Idle = false;
+        v1ClockVis();
         v1Wake();
         crRenderWx();
         crRenderMaint();
@@ -7796,6 +7799,16 @@ public class Main extends Activity {
         v1IdleBox = g;
     }
 
+    /** StradaV1: el reloj del centro se ve siempre (también fuera del reposo); se esconde solo con el cartel de la ruta. */
+    private void v1ClockVis() {
+        if (v1IdleBox == null) return;
+        boolean show = v1Idle || Nav.active == null;
+        v1IdleBox.animate().cancel();
+        v1IdleBox.setAlpha(1f);
+        v1IdleBox.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) v1RenderIdle();
+    }
+
     private void v1RenderIdle() {
         if (v1IdleClock == null) return;
         boolean h24 = !"12".equals(prefs.getString("clock", "auto")) && ("24".equals(prefs.getString("clock", "auto")) || android.text.format.DateFormat.is24HourFormat(this));
@@ -7822,8 +7835,10 @@ public class Main extends Activity {
         v1Idle = true;
         if (v1IdleBox != null) {   // en reposo: solo el mapa, la hora y la temperatura de fuera
             v1RenderIdle();
-            v1IdleBox.setAlpha(0f); v1IdleBox.setVisibility(View.VISIBLE);
-            v1IdleBox.animate().alpha(1f).setDuration(600).start();
+            if (v1IdleBox.getVisibility() != View.VISIBLE) {
+                v1IdleBox.setAlpha(0f); v1IdleBox.setVisibility(View.VISIBLE);
+                v1IdleBox.animate().alpha(1f).setDuration(600).start();
+            }
         }
         for (final View v : v1Floating()) {
             if (v == null || v.getVisibility() != View.VISIBLE) continue;
@@ -7839,7 +7854,7 @@ public class Main extends Activity {
         h.removeCallbacks(v1IdleRun);
         if (v1Idle) {
             v1Idle = false;
-            if (v1IdleBox != null) { v1IdleBox.animate().cancel(); v1IdleBox.setVisibility(View.GONE); }
+            v1ClockVis();
             for (View v : v1Floating()) {
                 if (v == null) continue;
                 v.animate().cancel();
@@ -8430,17 +8445,8 @@ public class Main extends Activity {
             place(g, crAmTv, 14, crDockH / 2 + 5, 66, 17);
             a0 = 88; avail = crRailW - a0 - 2 * 60 - 14;
         } else {
-            // StradaV1: el logo de LH's Track arriba de la barra, encima de la hora
-            ImageView lg = new ImageView(this);
-            lg.setImageBitmap(asset("logo.png"));
-            lg.setContentDescription("LH's Track");
-            place(g, lg, crRailW / 2 - 28, 8, 56, 56);
-            place(g, timeTv, 0, 66, crRailW, 36);
-            place(g, crAmTv, 0, 101, crRailW, 17);
-            View line = new View(this);
-            line.setBackgroundColor(Cristal.off(LIGHT));
-            place(g, line, crRailW / 2 - 16, 124, 32, 1);
-            a0 = 130; avail = crDockH - a0 - 2 * 58 - 20;
+            // StradaV1: sin logo ni hora en la barra (la hora va arriba en el centro, como en el reposo)
+            a0 = 16; avail = crDockH - a0 - 2 * 58 - 20;
         }
         float step = Math.min(vertical ? isz + 12 : isz + 24, avail / n);   // StradaV1: sitio para el nombre
         boolean roll = step < 44;
@@ -13517,7 +13523,8 @@ public class Main extends Activity {
 
     private void updateClock() {
         updateIdleClock();
-        if (v1Idle) v1RenderIdle();
+        if (v1IdleBox != null && (v1IdleBox.getVisibility() == View.VISIBLE) != (v1Idle || Nav.active == null)) v1ClockVis();
+        else if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE) v1RenderIdle();
         if (timeTv == null) return;
         Date now = new Date();
         String fmt = prefs.getString("clock", "auto");
