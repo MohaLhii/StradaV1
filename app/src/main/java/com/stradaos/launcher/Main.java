@@ -7832,6 +7832,15 @@ public class Main extends Activity {
             if (k == 1) v1MusicPlay = v;
         }
         g.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        View.OnLongClickListener hide = new View.OnLongClickListener() { public boolean onLongClick(View v) {
+            new TB(Main.this, dlg()).setTitle("Reproductor").setMessage("¿Quitar el globo del reproductor de la pantalla de inicio? Se vuelve a poner en Ajustes → Barra de apps.")
+                .setPositiveButton("Quitar", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
+                    prefs.edit().putBoolean("v1_player", false).apply(); rebuild();
+                }}).setNegativeButton("Cancelar", null).show();
+            return true;
+        }};
+        v1MusicCover.setOnLongClickListener(hide);
+        txt.setOnLongClickListener(hide);
         float x = crRailX + crRailW + 12;
         place(board, g, x, boardH - CR_M - 46 - 4 - 72 - 8, 300, 72);
         v1MusicBox = g;
@@ -7928,8 +7937,8 @@ public class Main extends Activity {
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
         tl.leftMargin = (int) (14 * s);
         row.addView(v1IdleTemp, tl);
-        col.addView(v1IdleClock);
-        col.addView(row);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
+        rl.gravity = Gravity.CENTER_HORIZONTAL;
         // StradaV1: el viaje desde que arrancó el coche: km y consumo medio (estimado hasta leerlo del coche)
         v1IdleTrip = crTv("", 17, true, true);
         v1IdleTrip.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * s);
@@ -7937,7 +7946,10 @@ public class Main extends Activity {
         LinearLayout.LayoutParams trl = new LinearLayout.LayoutParams(-2, -2);
         trl.topMargin = (int) (4 * s);
         trl.gravity = Gravity.CENTER_HORIZONTAL;
+        // StradaV1: arriba el viaje y el consumo, en el centro la hora, abajo la fecha y la temperatura
         col.addView(v1IdleTrip, trl);
+        col.addView(v1IdleClock);
+        col.addView(row, rl);
         g.addView(col, new FrameLayout.LayoutParams(-2, -2));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
         lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
@@ -18969,6 +18981,11 @@ public class Main extends Activity {
     /** StradaV1: qué se ve en la pantalla de inicio (al principio de «Barra y botones»). */
     private void v1Personal(LinearLayout body) {
         LinearLayout p = section(body, "Personalizar la pantalla de inicio");
+        String ck = prefs.getString("clock", "auto");
+        segmented(p, "Formato de hora", null, new String[]{"Auto", "12 h", "24 h"}, "12".equals(ck) ? 1 : "24".equals(ck) ? 2 : 0,
+            new IntCb() { public void on(int i) {
+                prefs.edit().putString("clock", i == 1 ? "12" : i == 2 ? "24" : "auto").apply(); updateClock(); showSettings(settingsCat);
+            }});
         v1Toggle(p, "Reproductor de música", "El globo con la carátula, el título y los botones (música del USB)", "v1_player", true);
         v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio debajo de la hora", "v1_show_trip", true);
         v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
