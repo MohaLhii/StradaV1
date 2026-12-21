@@ -90,15 +90,22 @@ final class V1Icon extends View {
                 for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) c.drawCircle(6 + i * 6, 6 + j * 6, 1.9f, p);
                 break;
             }
-            case "settings": {   // engranaje
-                c.drawCircle(12, 12, 3.2f, p);
+            case "settings": {   // StradaV1: engranaje macizo de 8 dientes, con el agujero en el centro
+                p.setStyle(Paint.Style.FILL);
+                path.setFillType(Path.FillType.EVEN_ODD);
+                double tw = Math.toRadians(13), tt = Math.toRadians(9);
                 for (int k = 0; k < 8; k++) {
-                    double a = Math.toRadians(k * 45);
-                    float x1 = (float) (12 + Math.cos(a) * 6.3), y1 = (float) (12 + Math.sin(a) * 6.3);
-                    float x2 = (float) (12 + Math.cos(a) * 8.6), y2 = (float) (12 + Math.sin(a) * 8.6);
-                    c.drawLine(x1, y1, x2, y2, p);
+                    double a = k * Math.PI / 4;
+                    double[][] q = {{a - Math.PI / 8, 7.6}, {a - tw, 7.6}, {a - tt, 10.2}, {a + tt, 10.2}, {a + tw, 7.6}};
+                    for (int j = 0; j < q.length; j++) {
+                        float x = (float) (12 + q[j][1] * Math.cos(q[j][0])), y = (float) (12 + q[j][1] * Math.sin(q[j][0]));
+                        if (k == 0 && j == 0) path.moveTo(x, y); else path.lineTo(x, y);
+                    }
                 }
-                c.drawCircle(12, 12, 6.3f, p);
+                path.close();
+                path.addCircle(12, 12, 3.4f, Path.Direction.CW);
+                c.drawPath(path, p);
+                path.setFillType(Path.FillType.WINDING);
                 break;
             }
             case "music": {   // nota

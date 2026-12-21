@@ -8512,7 +8512,7 @@ public class Main extends Activity {
         for (int k = 0; k < 2; k++) {
             final boolean apps = k == 0;
             View v = crDockItem(apps ? "fn:apps" : "fn:settings", fs);
-            if (!apps) v.setBackground(null);
+            if (!apps && !V1_LOCKED) v.setBackground(null);   // StradaV1: Ajustes con su círculo, como los demás
             v.setContentDescription(I18n.t(apps ? "Apps" : "Ajustes"));
             if (vertical) place(g, v, crRailW - 14 - 2 * fs - 8 + k * (fs + 8), (crDockH - fs) / 2, fs, fs);
             else place(g, v, (crRailW - fs) / 2, crDockH - 12 - 2 * fs - 8 + k * (fs + 8), fs, fs);
