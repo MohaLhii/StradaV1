@@ -781,14 +781,17 @@ public class OfflineMap {
         if (light) {
             p.land = 0xFFF2EFE9; p.sea = 0xFFAAD3DF; p.urban = 0xFFE9E5DF; p.green = 0xFFCDEBC0; p.forest = 0xFFB5D9A4;
             p.building = 0xFFDCD3CC; p.rail = 0xFF9A9A9A; p.text = 0xFF2B2E34; p.halo = 0xF0FFFFFF; p.casing = 0xFFC4BCB2;
-            int[] r = {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
-                    0xFFFFFFFF, 0xFFF7FABF, 0xFFFCD6A4, 0xFFF9B29C, 0xFFE892A2};
+            // StradaV1 (Moha's Theme): todas las vías en tonos de rojo, de rosado (calles) a rojo oscuro (autopista)
+            int[] r = {0xFFF7DADA, 0xFFF5D2D2, 0xFFF3C9C9, 0xFFF0BEBE, 0xFFF0BEBE, 0xFFF0BEBE,
+                    0xFFEAA3A3, 0xFFE28484, 0xFFD86060, 0xFFC63C3E, 0xFFA8202B};
             p.road = r;
+            p.casing = 0xFFC9A3A3;
         } else {
             p.land = 0xFF1C1F25; p.sea = 0xFF15293B; p.urban = 0xFF20232A; p.green = 0xFF1C2B23; p.forest = 0xFF1A2A21;
             p.building = 0xFF2A2E36; p.rail = 0xFF4E545F; p.text = 0xFFD5D9E0; p.halo = 0xE0101216; p.casing = 0xFF111317;
-            int[] r = {0xFF353A44, 0xFF3A3F49, 0xFF3F4550, 0xFF444A56, 0xFF444A56, 0xFF444A56,
-                    0xFF59606D, 0xFF6A7180, 0xFF8A6D45, 0xFFA2703F, 0xFFB8773E};
+            // StradaV1 (Moha's Theme): de noche, rojos apagados (calles) a rojo intenso (autopista)
+            int[] r = {0xFF3B2629, 0xFF42292D, 0xFF4A2C31, 0xFF553037, 0xFF553037, 0xFF553037,
+                    0xFF6F333B, 0xFF8A353D, 0xFFA5353D, 0xFFBF383E, 0xFFD63E42};
             p.road = r;
             float lift = bright <= 0 ? 0f : bright == 1 ? 0.06f : 0.13f;
             if (lift > 0) {
@@ -798,6 +801,7 @@ public class OfflineMap {
             }
         }
         p.minor = p.road[0];
+        p.tk = 1.45f; p.hk = 1.35f;   // StradaV1: nombres de calles y sitios bien grandes, para leerlos conduciendo
         return p;
     }
 

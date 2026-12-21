@@ -2073,7 +2073,7 @@ public class LiveMapView extends View {
         float poiTs = 9.5f * s * pal.tk;
         lblTxt.setTextSize(poiTs);
         lblHalo.setTextSize(poiTs);
-        float ir = 7.5f * s;   // StradaV1: radio del icono
+        float ir = 10f * s;   // StradaV1: radio del icono (grande, para verlo conduciendo)
         for (int i = 0; i < lblPlaces.size() && lblUsed.size() < 110; i++) {   // StradaV1: todos los nombres que quepan
             PlaceDrawRef ref = lblPlaces.get(i);
             OfflineMap.PlaceLabel pl = ref.pl;
@@ -2426,7 +2426,7 @@ public class LiveMapView extends View {
             }
         }
         routeOut.setColor(MapStyle.routeEdge(Main.MAP_LIGHT));
-        routeIn.setColor(Main.RED);
+        routeIn.setColor(0xFF1E7BFF);   // StradaV1: ruta en azul, que se distinga de las vías rojas
         c.drawPath(routePath, routeOut);
         c.drawPath(routePath, routeIn);
 

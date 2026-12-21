@@ -7756,24 +7756,37 @@ public class Main extends Activity {
     private boolean v1Idle, v1Swallow;
 
     /** Reposo: la hora grande y la temperatura exterior del coche (o la del tiempo si el coche no la da). */
+    private TextView v1IdleDate;
+
     private void v1BuildIdleBox() {
-        Cristal.Glass g = crGlass(26);
+        // StradaV1: reloj en el centro, arriba: hora grande y fina, y debajo el día y la temperatura de fuera
+        Cristal.Glass g = crGlass(30);
         LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.HORIZONTAL);
-        col.setGravity(Gravity.CENTER_VERTICAL);
-        col.setPadding((int) (22 * s), 0, (int) (22 * s), 0);
-        v1IdleClock = crTv("", 44, true, true);
-        v1IdleClock.setTextSize(TypedValue.COMPLEX_UNIT_PX, 44 * s);
-        v1IdleClock.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        v1IdleTemp = crTv("", 28, false, true);
-        v1IdleTemp.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * s);
-        col.addView(v1IdleClock);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding((int) (34 * s), (int) (6 * s), (int) (34 * s), (int) (10 * s));
+        v1IdleClock = crTv("", 64, false, true);
+        v1IdleClock.setTextSize(TypedValue.COMPLEX_UNIT_PX, 64 * s);
+        v1IdleClock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        v1IdleClock.setGravity(Gravity.CENTER);
+        v1IdleClock.setIncludeFontPadding(false);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        v1IdleDate = crTv("", 17, false, true);
+        v1IdleDate.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * s);
+        v1IdleTemp = crTv("", 17, true, true);
+        v1IdleTemp.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * s);
+        v1IdleTemp.setTextColor(RED);
+        row.addView(v1IdleDate);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
-        tl.leftMargin = (int) (18 * s);
-        col.addView(v1IdleTemp, tl);
-        g.addView(col, new FrameLayout.LayoutParams(-2, -1));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, (int) (76 * s));
-        lp.leftMargin = (int) (crRailX * s); lp.topMargin = (int) ((crDockY + 0) * s);
+        tl.leftMargin = (int) (14 * s);
+        row.addView(v1IdleTemp, tl);
+        col.addView(v1IdleClock);
+        col.addView(row);
+        g.addView(col, new FrameLayout.LayoutParams(-2, -2));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = (int) (CR_M * s);
         board.addView(g, lp);
         g.setVisibility(View.GONE);
         v1IdleBox = g;
@@ -7783,6 +7796,10 @@ public class Main extends Activity {
         if (v1IdleClock == null) return;
         boolean h24 = !"12".equals(prefs.getString("clock", "auto")) && ("24".equals(prefs.getString("clock", "auto")) || android.text.format.DateFormat.is24HourFormat(this));
         v1IdleClock.setText(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(new Date()));
+        if (v1IdleDate != null) {
+            String d = I18n.sdf("EEEE d MMM").format(new Date());
+            v1IdleDate.setText(d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1));
+        }
         int t = fyt != null ? fyt.tempDeci : Integer.MIN_VALUE;
         String temp = t != Integer.MIN_VALUE ? String.format(java.util.Locale.ROOT, "%.0f °C", t / 10f)
             : (crWxTv != null && crWxTv.getText().length() > 0 && !crWxTv.getText().toString().contains("-") ? crWxTv.getText().toString() : "");
