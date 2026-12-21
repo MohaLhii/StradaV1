@@ -7839,7 +7839,7 @@ public class Main extends Activity {
         v1IdleTemp.setVisibility(temp.length() > 0 ? View.VISIBLE : View.GONE);
         if (v1IdleTrip != null) {
             v1TripShown = System.currentTimeMillis();
-            float km = prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0;
+            float km = v1TripKm(prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0);
             {
                 java.util.Locale es = new java.util.Locale("es", "ES");
                 float l100 = v1ts != null ? v1ts.aveL100() : Float.NaN;   // el consumo medio del coche, si llega
@@ -7941,13 +7941,70 @@ public class Main extends Activity {
         if (r > 0) {
             int last = prefs.getInt("v1_range_last", -1);
             prefs.edit().putInt("v1_range_last", r).apply();
-            if (last > 0 && r - last >= 60) {
-                toast("Has repostado: pon el precio del litro");
-                try { v1EditFuel(); } catch (Throwable ignored) { }
-            }
+            if (last > 0 && r - last >= 40) { try { v1RefuelDialog(r - last); } catch (Throwable ignored) { } }
         }
         h.postDelayed(this, 15000);
     }};
+
+    /** StradaV1: al dar el contacto después de repostar (la autonomía subió), pide directamente el precio del litro. */
+    private void v1RefuelDialog(int plusKm) {
+        final android.widget.EditText price = new android.widget.EditText(this);
+        price.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        price.setHint("Precio del litro (€)");
+        price.setText(String.format(new java.util.Locale("es", "ES"), "%.3f", v1Price()));
+        price.setSelectAllOnFocus(true);
+        price.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * s);
+        price.setGravity(Gravity.CENTER);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        int pd = (int) (20 * s);
+        col.setPadding(pd, pd / 2, pd, 0);
+        TextView t = new TextView(this);
+        t.setText("El depósito tiene " + plusKm + " km más de autonomía.\n¿A cuánto has puesto el gasoil?");
+        t.setTextColor(LIGHT ? 0xFF1C1C1E : 0xFFFFFFFF);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * s);
+        col.addView(t);
+        col.addView(price);
+        new TB(this, dlg()).setTitle("⛽ Has repostado").setView(col)
+            .setPositiveButton("Guardar", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
+                try {
+                    float p = Float.parseFloat(price.getText().toString().trim().replace(',', '.'));
+                    if (p > 0.3f && p < 5f) { prefs.edit().putFloat("v1_fuel_price", p).apply(); toast(String.format(new java.util.Locale("es", "ES"), "Gasoil a %.3f €/L", p)); }
+                } catch (Throwable ignored) { }
+            }})
+            .setNegativeButton("Ahora no", null).show();
+        price.requestFocus();
+    }
+
+    /**
+     * StradaV1: km del viaje leídos del coche (DriveDis, índices 40/41, en km o en décimas). Se elige el índice y la
+     * escala que cuadran con los km medidos por GPS en este viaje; hasta entonces (o si no cuadra ninguno), los del GPS.
+     */
+    private float v1TripKm(float gpsKm) {
+        if (v1ts == null) return gpsKm;
+        String cal = prefs.getString("v1_dis_cal", "");
+        if (cal.length() > 0) {
+            try {
+                String[] c = cal.split(":");
+                int v = v1ts.get(Integer.parseInt(c[0]));
+                if (v != Integer.MIN_VALUE && v >= 0) return v * Float.parseFloat(c[1]);
+            } catch (Throwable ignored) { }
+            return gpsKm;
+        }
+        if (gpsKm < 3) return gpsKm;   // para calibrar hace falta un trozo de viaje
+        for (int i = 40; i <= 41; i++) {
+            int v = v1ts.get(i);
+            if (v == Integer.MIN_VALUE || v <= 0) continue;
+            for (float k : new float[]{1f, 0.1f}) {
+                float km = v * k;
+                if (Math.abs(km - gpsKm) <= Math.max(1.5f, gpsKm * 0.25f)) {
+                    prefs.edit().putString("v1_dis_cal", i + ":" + k).apply();
+                    return km;
+                }
+            }
+        }
+        return gpsKm;
+    }
 
     private float v1L100() { return prefs.getFloat("v1_l100", 5.0f); }
     private float v1Price() { return prefs.getFloat("v1_fuel_price", 1.45f); }
@@ -8077,7 +8134,7 @@ public class Main extends Activity {
         h.removeCallbacks(v1TripCheck);
         h.postDelayed(v1TripCheck, 5000);
         h.removeCallbacks(v1RefuelCheck);
-        h.postDelayed(v1RefuelCheck, 20000);
+        h.postDelayed(v1RefuelCheck, 6000);
         place(board, row, 0, boardH - CR_M - 46 - 4, 56, 50);
         row.setTranslationX(crEdgeL * s);
         v1Hud = row;
