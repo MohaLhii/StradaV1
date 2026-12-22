@@ -1019,6 +1019,14 @@ public class Main extends Activity {
                 // 2.53: mapa-mem:MB cambia la memoria de las teselas (para medir el mapa a pantalla completa)
                 else if ("pantalla-info".equals(v)) v1HeadUnitInfo();
                 else if ("musica-elegir".equals(v)) v1MusicBrowser();
+                else if ("nx-cerrar".equals(v)) nxClose();
+                else if ("nx-noche".equals(v) || "nx-dia".equals(v)) { prefs.edit().putString("v1_daynight", "nx-dia".equals(v) ? "day" : "night").apply(); themeForce = true; applyTheme(); nxFade(); }
+                else if ("nx-surtidor".equals(v)) v1RefuelDialog(520);
+                else if ("nx-viajes".equals(v)) {   // historial inventado, solo para capturas
+                    org.json.JSONArray a = new org.json.JSONArray(); float[] km = {12.4f, 29.2f, 8.1f, 64.5f, 21, 14.7f, 31.8f, 9.6f};
+                    for (int i = 0; i < km.length; i++) { org.json.JSONObject o = new org.json.JSONObject(); o.put("t", System.currentTimeMillis() - 86400000L * (km.length - i)).put("km", km[i]).put("min", Math.round(km[i] * 1.6f)).put("l100", 5.9).put("eur", km[i] * 0.0855); a.put(o); }
+                    prefs.edit().putString("v1_trips", a.toString()).apply(); v1ShowTrip(59.2f, 115, 5.9f, true, 3.49f, 5.06f);
+                }
                 else if ("viaje-demo".equals(v)) v1ShowTrip(29.2f, 35, 5.9f, true, 29.2f * 5.9f / 100f, 29.2f * 5.9f / 100f * v1Price());
                 else if ("musica-demo".equals(v)) {
                     if (v1music == null) v1music = new V1Music(Main.this);
@@ -1515,6 +1523,7 @@ public class Main extends Activity {
     @Override
     public void onBackPressed() {
         if (welcome != null) { welcome.skip(); return; }   // 2.38: Atrás salta la bienvenida
+        if (nxSheet != null) { nxClose(); return; }
         if (mirageWallOpen()) { closeMirageWall(); return; }   // 2.46: la ventana del fondo de Mirage Glass
         if (videoBig != null && videoCard != null) { videoMode(videoCard, 0); return; }
         if (liveMap != null && liveMap.isExploring()) { liveMap.follow(); return; }
@@ -4299,6 +4308,8 @@ public class Main extends Activity {
             if (camBadgeTv != null) camBadgeTv.setVisibility(View.GONE);
             if (crPill != null && !v1Idle && crPill.getVisibility() == View.GONE) crPill.setVisibility(View.VISIBLE);
             if (v1IdleBox != null && v1IdleBox.getVisibility() != View.VISIBLE) v1ClockVis();
+            if (nxStrip != null) nxStrip.setTranslationY(0);
+            if (nxOn() && v1Hud != null && !v1Idle && v1Hud.getVisibility() == View.GONE && prefs.getBoolean("v1_show_compass", true)) v1Hud.setVisibility(View.VISIBLE);
             mapTagBox.setVisibility(V1_LOCKED && mapTagBox == crSearch ? View.GONE : View.VISIBLE);
             return;
         }
@@ -4352,6 +4363,8 @@ public class Main extends Activity {
     /** StradaV1: «Llegada 19:42 · 23 min · 18 km», la maniobra siguiente y el radar a menos de 1 km. */
     private void v1NavExtras(Nav.Route r, boolean mph) {
         if (crPill != null) crPill.setVisibility(View.GONE);   // el cartel ocupa toda la parte de arriba
+        if (nxOn() && v1Hud != null) v1Hud.setVisibility(View.GONE);
+        if (nxStrip != null) nxStrip.setTranslationY(Math.max(0, navHud != null ? navHud.getHeight() - 92 * s : 0));
         if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE && !v1Idle) v1IdleBox.setVisibility(View.GONE);
         if (navEtaTv != null && v1NextBox != null) {
             long min = Math.max(1, Math.round(Nav.remDurS / 60.0));
@@ -7575,6 +7588,9 @@ public class Main extends Activity {
             crEdgeL = 16; crEdgeR = W0 - 16;
             crNavW = 340;
             crCtlY = Math.max(190, (crPY - crStripH - CR_M) - 3 * 54 - 20);
+        } else if (nxOn()) {   // diseño «Salpicadero»: el mapa entero a la vista, las piezas pegadas a los bordes
+            crDockY = H - 94; crDockH = 94; crRailX = 0; crRailW = 0; crPW = 330; crPH = H; crPY = 0; crPX0 = 0; crPX1 = W0;
+            crStripW = 380; crStripH = 74; crHW = 0; crHH = 0; crEdgeL = 0; crEdgeR = W0; crNavW = W0; crCtlY = 92;
         } else {
             crDockY = CR_M; crDockH = H - 2 * CR_M;
             crRailX = 10 + tabL; crRailW = 92;   // StradaV1: barra más ancha, botones grandes para conducir
@@ -7597,6 +7613,7 @@ public class Main extends Activity {
     /** Dónde va cada pieza con el panel de un lado u otro, a la vista o escondido. */
     private float[] crPlaces(boolean right, boolean hid) {
         float H = boardH;
+        if (nxOn()) return new float[]{0, 0, 0, 0, 0, 0, 0, premW() - crPillW, premW() - 74, 250, H - 94 - 8, 0, 0, 94};
         boolean strip = crStripOn() || (obdOn() && obdBarOn());
         float sh = crStripOn() ? crStripH : 0;
         if (vertical) {
@@ -7636,9 +7653,10 @@ public class Main extends Activity {
         if (crStripBox != null) { crStripBox.setTranslationX(p[9] * s); crStripBox.setTranslationY(p[10] * s); }
         if (crObdBox != null) { crObdBox.setTranslationX(p[9] * s); crObdBox.setTranslationY((p[10] + (crStripOn() ? -8 - 38 : crStripH - 38)) * s); }
         if (liveMap != null) {
-            liveMap.setPads(p[11] * s, p[12] * s, vertical ? p[13] * s : 0);
+            liveMap.setPads(p[11] * s, p[12] * s, vertical || nxOn() ? p[13] * s : 0);
             liveMap.setBottomCover(p[13] * s);
-            liveMap.setAttributionCentered((p[11] + (mapW - p[11] - p[12]) / 2) * s, (boardH - 4) * s);
+            if (nxOn()) liveMap.setAttributionCentered((234 + (mapW - 234) / 2) * s, (boardH - 94 - 6) * s);
+            else liveMap.setAttributionCentered((p[11] + (mapW - p[11] - p[12]) / 2) * s, (boardH - 4) * s);
         }
         for (View v : new View[]{crPanel, crHandle, crNavBox, crSearch, crPill, crCtl, crStripBox, crObdBox}) crDirty(v);
     }
@@ -7690,11 +7708,14 @@ public class Main extends Activity {
         if (crShowIc != null) crShowIc.setRotation(vertical ? -90 : r ? 180 : 0);
     }
 
-    private Cristal.Glass crGlass(float r) { return new Cristal.Glass(this, s, r, LIGHT, Cristal.veil(LIGHT, MAP_LIGHT), crStage); }
+    /** El diseño propio de LH's Track (horizontal). */
+    private boolean nxOn() { return V1_LOCKED && !vertical; }
+
+    private Cristal.Glass crGlass(float r) { if (V1_LOCKED) return new NxPanel(this, s, r, LIGHT, NxPanel.FREE); return new Cristal.Glass(this, s, r, LIGHT, Cristal.veil(LIGHT, MAP_LIGHT), crStage); }
 
     private TextView crTv(String t, float size, boolean muted, boolean bold) {
         TextView v = tv(t, size, muted ? Cristal.muted(LIGHT) : Cristal.text(LIGHT), true);
-        if (bold) v.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        if (bold) v.setTypeface(V1_LOCKED ? Nx.semi() : Typeface.create("sans-serif", Typeface.BOLD));
         return v;
     }
 
@@ -7741,6 +7762,8 @@ public class Main extends Activity {
         crClock = true;
         crPanes.clear();
         crTabIcs.clear();
+        nxConsole = null; nxDial = null; nxClock = null; nxStrip = null; nxPlayer = null;
+        if (nxOn()) { nxBuild(); return; }
         crBuildNav();
         crBuildPill();
         crBuildCtl();
@@ -7764,6 +7787,324 @@ public class Main extends Activity {
         updateOilBadge();
         updateNavHud();
         updateMapTag();
+    }
+
+    // ───────────────────────── LH's Track: diseño «Salpicadero» (ver Nx) ─────────────────────────
+    private Nx.Console nxConsole;
+    private Nx.Dial nxDial;
+    private Nx.Clock nxClock;
+    private Nx.Strip nxStrip;
+    private Nx.Player nxPlayer;
+    private static boolean nxBooted;
+
+    private final Nx.Track nxTrack = new Nx.Track() {
+        public boolean has() { return v1music != null && v1music.hasTrack(); }
+        public String title() { return v1music.title; }
+        public String artist() { return v1music.artist; }
+        public Bitmap cover() { return v1music.cover; }
+        public boolean playing() { return v1music.playing; }
+        public float progress() { return v1music.progress(); }
+    };
+
+    private void nxBuild() {
+        Nx.fonts(this);
+        clearPlayerViews();
+        timeTv = tv("", 12, TEXT, true);   // no se ve: el reloj es nxClock
+        if (v1ts == null && V1Ts.detect(this)) { try { v1ts = new V1Ts(this); v1ts.start(); } catch (Throwable e) { v1ts = null; } }
+        if (v1music == null) v1music = new V1Music(this);
+        v1music.setListener(new V1Music.Listener() { public void onMusic() { v1RenderMusic(); } });
+        final float W0 = premW(), H = boardH;
+        crBuildNav();
+        crBuildPill();
+        // brújula: cinta de rumbo arriba a la izquierda (mantener pulsada: datos del ordenador de a bordo)
+        v1Hud = new Nx.Compass(this, s, LIGHT, new Nx.Num() { public float get() { return liveMap != null ? liveMap.carBearing() : 0; } },
+            new Runnable() { public void run() { if (liveMap != null) liveMap.autoZoom(); } },
+            new Runnable() { public void run() { v1CanExplorer(); } });
+        place(board, v1Hud, 0, 0, 172, 66);
+        if (!prefs.getBoolean("v1_show_compass", true)) v1Hud.setVisibility(View.GONE);
+        // mandos del mapa
+        String dn = prefs.getString("v1_daynight", "auto");
+        nxStrip = new Nx.Strip(this, s, LIGHT, new String[]{"plus", "minus", "locate", "home", "day".equals(dn) ? "sun" : "night".equals(dn) ? "moon" : "daynight"},
+            new Nx.Pick() { public void on(int i) {
+                if (i == 3) { navigateSavedSlot("nav_home", "Casa"); return; }
+                if (i == 4) { nxDayNight(); return; }
+                if (liveMap == null) return;
+                if (i == 2) liveMap.autoZoom(); else liveMap.zoomBy(i == 0 ? 1 : -1);
+            } }, new Nx.Pick() { public void on(int i) {
+                if (i == 3) { toast("Cambia tu casa en Navegar, manteniendo pulsado «Casa»"); openNavSearch(); }
+            } });
+        place(board, nxStrip, 0, 92, 74, 304);
+        crCtl = nxStrip;
+        // datos del motor (OBD), si se pidieron
+        if (obdOn() && obdBarOn()) {
+            crObdBox = crGlass(19);
+            place(board, crObdBox, 0, 0, crStripW, 38);
+            obdBarAttach(crObdBox, new View[0], null, crStripW - 14, 3, 32, false);
+            if (obdBar != null) obdBar.setColors(Cristal.text(LIGHT), Cristal.muted(LIGHT));
+        }
+        // reproductor
+        if (prefs.getBoolean("v1_player", true)) {
+            float pw = Math.min(450, W0 - 250);
+            nxPlayer = new Nx.Player(this, s, LIGHT, nxTrack, new Nx.Pick() { public void on(int i) {
+                if (i == 0 || !v1music.hasTrack()) v1MusicBrowser();
+                else if (i == 1) v1music.prev(); else if (i == 2) v1music.toggle(); else v1music.next();
+            } }, new Runnable() { public void run() { nxHidePlayer(); } });
+            place(board, nxPlayer, W0 - pw, H - 94 - 111, pw, 108);
+            v1MusicBox = nxPlayer;
+        }
+        // consola con las teclas
+        List<Nx.Key> keys = new ArrayList<Nx.Key>();
+        keys.add(new Nx.Key("nav", "Navegar", null, new Runnable() { public void run() { if (winReady()) winToggle(); else openNavApp(); } },
+            new Runnable() { public void run() { pickFor("nav_app", "Navegación"); } }));
+        if (!noDock) for (int i = 0; i < dockCount; i++) {
+            final int n = i; final String t = dockTarget(i);
+            if ("fn:apps".equals(t) || "fn:settings".equals(t) || "fn:nav".equals(t) || "fn:music".equals(t)) continue;
+            Bitmap bmp = null;
+            if (t.startsWith("app:")) try {
+                Drawable d = appIcon(t.substring(4)); int z = Math.max(48, (int) (44 * s));
+                bmp = Bitmap.createBitmap(z, z, Bitmap.Config.ARGB_8888); d.setBounds(0, 0, z, z); d.draw(new Canvas(bmp));
+            } catch (Throwable e) { bmp = null; }
+            keys.add(new Nx.Key(t.startsWith("fn:") ? t.substring(3) : "", v1Short(t, i), bmp, new Runnable() { public void run() { runDock(n); } },
+                new Runnable() { public void run() { if ("fn:carset".equals(t)) pickCarSettings(); else dockMenu(n, null); } }));
+        }
+        keys.add(new Nx.Key("music", "Música", null, new Runnable() { public void run() { v1MusicBrowser(); } }, null));
+        keys.add(new Nx.Key("apps", "Apps", null, new Runnable() { public void run() { openDrawer(); } }, null));
+        keys.add(new Nx.Key("settings", "Ajustes", null, new Runnable() { public void run() { openSettings(); } }, null));
+        nxConsole = new Nx.Console(this, s, LIGHT, keys);
+        place(board, nxConsole, 0, H - Nx.CONSOLE_VH, W0 + 2, Nx.CONSOLE_VH);
+        v1Rail = nxConsole;
+        nxDial = new Nx.Dial(this, s, useMph(), new Runnable() { public void run() { nxTripSheet(nxTrips(true), "Mis viajes", null, false); } },
+            new Runnable() { public void run() { nxTripSheet(nxTrips(true), "Mis viajes", null, false); } });
+        nxDial.setContentDescription("Velocidad y viajes");
+        place(board, nxDial, 0, H - Nx.CONSOLE_VH + Nx.DCY - 124, Nx.DV, Nx.DV);
+        crLimit();
+        // reloj colgado del borde de arriba
+        nxClock = new Nx.Clock(this, s, LIGHT, new Runnable() { public void run() { nxTripSheet(nxTrips(true), "Mis viajes", null, false); } });
+        place(board, nxClock, W0 / 2 - 180, 0, 360, 146);
+        v1IdleBox = nxClock;
+        crApply(crPlaces(false, true));
+        if (liveMap != null) liveMap.setFloating(crNavBox, crPill, nxStrip, nxDial, nxClock, nxPlayer, v1Hud, crObdBox);
+        v1RenderOil(); v1RenderTemp();
+        h.removeCallbacks(v1TripCheck); h.postDelayed(v1TripCheck, 5000);
+        h.removeCallbacks(v1RefuelCheck); h.postDelayed(v1RefuelCheck, 6000);
+        v1Idle = false;
+        v1ClockVis();
+        v1Wake();
+        crRenderWx();
+        updateOilBadge(); updateNavHud(); updateMapTag();
+        if (!nxBooted) { nxBooted = true; nxBoot(); }
+    }
+
+    /** Arranque: suben la consola y el mando, la flecha recorre el contorno encendiéndolo y la aguja hace su barrido. */
+    private void nxBoot() {
+        final Nx.Console c = nxConsole; final Nx.Dial d = nxDial; final Nx.Clock k = nxClock;
+        final View st = nxStrip, pl = nxPlayer, hu = v1Hud, pi = crPill;
+        final float px = pi != null ? pi.getTranslationX() : 0, sx = st.getTranslationX();
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0, 2.6f);
+        a.setDuration(2600);
+        a.setInterpolator(new android.view.animation.LinearInterpolator());
+        a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(android.animation.ValueAnimator x) {
+            float t = (Float) x.getAnimatedValue();
+            float up = 1 - Nx.ease(t / 0.6f), side = 1 - Nx.ease((t - 1.1f) / 0.6f), top = 1 - Nx.ease((t - 0.8f) / 0.6f);
+            c.setTranslationY(240 * s * up); d.setTranslationY(250 * s * up);
+            c.setIntro(Math.max(0, Math.min(1, (t - 0.45f) / 1.35f)));
+            d.setSweep(Math.max(0, Math.min(1, (t - 0.55f) / 1.7f)));
+            if (!v1Idle) {
+                k.setTranslationY(-150 * s * top); if (hu != null) hu.setTranslationY(-80 * s * top); if (pi != null) pi.setTranslationY(-80 * s * top);
+                st.setTranslationX(sx + 90 * s * side); if (pl != null) pl.setTranslationX(470 * s * side);
+            }
+            if (t >= 2.6f) { d.setSweep(-1); c.setIntro(1); }
+        } });
+        a.start();
+    }
+
+    /** Reposo: la consola y el velocímetro se esconden por abajo; al tocar vuelven. */
+    private void nxDock(boolean show) {
+        if (nxConsole == null) return;
+        android.animation.TimeInterpolator in = show ? new android.view.animation.DecelerateInterpolator(2.2f) : new android.view.animation.AccelerateInterpolator(1.6f);
+        nxConsole.animate().translationY(show ? 0 : 240 * s).setDuration(show ? 420 : 600).setInterpolator(in).start();
+        nxDial.animate().translationY(show ? 0 : 250 * s).setDuration(show ? 460 : 560).setInterpolator(in).start();
+    }
+
+    private void nxHidePlayer() {
+        new TB(this, dlg()).setTitle("Quitar el reproductor").setMessage("Dejará de verse en la pantalla principal. Puedes volver a ponerlo en Ajustes, en Barra de apps.")
+            .setPositiveButton("Quitar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { prefs.edit().putBoolean("v1_player", false).apply(); rebuild(); } })
+            .setNegativeButton("Cancelar", null).show();
+    }
+
+    private void nxDayNight() {
+        String cur = prefs.getString("v1_daynight", "auto"), nx = "auto".equals(cur) ? "day" : "day".equals(cur) ? "night" : "auto";
+        prefs.edit().putString("v1_daynight", nx).apply();
+        toast("auto".equals(nx) ? "Automático: cambia con las luces de posición" : "day".equals(nx) ? "Siempre de día" : "Siempre de noche");
+        themeForce = true;
+        int was = themeKey();
+        applyTheme();
+        if (was != themeKey()) nxFade(); else if (nxStrip != null) nxStrip.setIcon(4, "day".equals(nx) ? "sun" : "night".equals(nx) ? "moon" : "daynight");
+    }
+
+    /** Cambio de día a noche fundiendo la pantalla anterior con la nueva. */
+    private void nxFade() {
+        ImageView old = null;
+        try {
+            int w = root.getWidth(), hh = root.getHeight();
+            if (w > 0 && hh > 0 && nxSheet == null && settingsView == null && drawer == null) {
+                Bitmap b = Bitmap.createBitmap(w, hh, Bitmap.Config.RGB_565);
+                root.draw(new Canvas(b));
+                old = new ImageView(this); old.setImageBitmap(b); old.setScaleType(ImageView.ScaleType.FIT_XY);
+            }
+        } catch (Throwable e) { old = null; }
+        applyAccent(); rebuild();
+        if (old == null) return;
+        final ImageView v = old;
+        root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        v.animate().alpha(0).setStartDelay(120).setDuration(650).withEndAction(new Runnable() { public void run() { root.removeView(v); } }).start();
+    }
+
+    private void nxClockText() {
+        String fm = prefs.getString("clock", "auto");
+        boolean h24 = !"12".equals(fm) && ("24".equals(fm) || android.text.format.DateFormat.is24HourFormat(this));
+        Date now = new Date();
+        String d = I18n.sdf("EEEE d MMM").format(now).replace(".", "");
+        int t = fyt != null ? fyt.tempDeci : Integer.MIN_VALUE;
+        if (t == Integer.MIN_VALUE && v1ts != null) t = V1Ts.tempDeci();
+        String temp = t != Integer.MIN_VALUE ? String.format(Nx.ES, "%.1f °C", t / 10f) : weatherNow != null ? deg(weatherNow.temp) : "";
+        String trip = "";
+        if (prefs.getBoolean("v1_show_trip", true)) {
+            float km = v1TripKm(prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0), l = v1ts != null ? v1ts.aveL100() : Float.NaN;
+            trip = String.format(Nx.ES, "%.1f km    %.1f L/100", km, Float.isNaN(l) ? v1L100() : l);
+        }
+        v1TripShown = System.currentTimeMillis();
+        nxClock.set(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(now), "", prefs.getBoolean("v1_show_date", true) ? d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1) : "",
+            prefs.getBoolean("v1_show_temp", true) ? temp : "", trip);
+    }
+
+    // ── pantallas completas: suben desde la consola y se cierran con ✕ o «atrás» ──
+    private View nxSheet;
+    private final Runnable nxAuto = new Runnable() { public void run() { nxClose(); } };
+
+    private void nxOpen(View v) {
+        h.removeCallbacks(nxAuto);
+        if (nxSheet != null) root.removeView(nxSheet);
+        nxSheet = v;
+        root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        v.setTranslationY(root.getHeight());
+        v.animate().translationY(0).setDuration(380).setInterpolator(new android.view.animation.DecelerateInterpolator(2.4f)).start();
+    }
+    private void nxClose() {
+        h.removeCallbacks(nxAuto);
+        final View v = nxSheet;
+        if (v == null) return;
+        nxSheet = null; nxDeck = null; nxList = null;
+        v.animate().translationY(root.getHeight()).setDuration(260).setInterpolator(new android.view.animation.AccelerateInterpolator(1.6f))
+            .withEndAction(new Runnable() { public void run() { root.removeView(v); } }).start();
+    }
+    private final Runnable nxCloseRun = new Runnable() { public void run() { nxClose(); } };
+
+    /** Los viajes guardados (y, si se pide, el de ahora al final). */
+    private List<Nx.Trip> nxTrips(boolean now) {
+        List<Nx.Trip> l = new ArrayList<Nx.Trip>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i); Nx.Trip t = new Nx.Trip();
+                t.t = o.optLong("t"); t.km = (float) o.optDouble("km", 0); t.min = o.optLong("min"); t.l100 = (float) o.optDouble("l100", v1L100()); t.eur = (float) o.optDouble("eur", 0);
+                l.add(t);
+            }
+        } catch (Throwable ignored) { }
+        long t0 = prefs.getLong("v1_trip_t0", 0);
+        if (now && t0 > 0) {
+            Nx.Trip t = new Nx.Trip(); t.live = true; t.t = t0; t.km = v1TripKm(prefs.getFloat("v1_trip_m", 0) / 1000f);
+            t.min = Math.max(1, (prefs.getLong("v1_trip_last", t0) - t0) / 60000);
+            float c = v1ts != null ? v1ts.aveL100() : Float.NaN; t.l100 = Float.isNaN(c) ? v1L100() : c; t.eur = t.km * t.l100 / 100f * v1Price();
+            if (t.km >= 0.1f) l.add(t);
+        }
+        return l;
+    }
+
+    private void nxTripSheet(List<Nx.Trip> l, String title, String note, boolean auto) {
+        try {
+            Nx.fonts(this);
+            Nx.TripView v = new Nx.TripView(this, s, LIGHT, l, title, note, v1Price(), nxCloseRun, new Runnable() { public void run() { nxPump("Precio del gasoil", "Se usa para calcular el gasto de cada viaje."); } });
+            if (v1ts != null) v.range = v1ts.rangeKm();
+            nxOpen(v);
+            if (auto) h.postDelayed(nxAuto, 45000);   // si empiezas a conducir, no se queda tapando el mapa
+        } catch (Throwable e) { Guard.log("Viajes: " + e); }
+    }
+
+    private void nxPump(String title, String sub) {
+        Nx.fonts(this);
+        nxOpen(new Nx.Pump(this, s, LIGHT, title, sub, v1Price(), new Nx.Price() { public void set(float p) {
+            prefs.edit().putFloat("v1_fuel_price", p).apply(); toast(String.format(Nx.ES, "Gasoil a %.3f €/L", p));
+        } }, nxCloseRun));
+    }
+
+    // ── música ──
+    private Nx.Deck nxDeck;
+    private android.widget.ListView nxList;
+    private java.util.Map<File, List<File>> nxFound;
+    private File nxDir;
+
+    private void nxMusic() {
+        Nx.fonts(this);
+        FrameLayout f = new FrameLayout(this);
+        f.setBackground(new NxPanel.Sheet(s, LIGHT));
+        f.setClickable(true);
+        final float W0 = root.getWidth() / s, H = root.getHeight() / s;
+        nxDeck = new Nx.Deck(this, s, LIGHT, nxTrack, new Nx.Pick() { public void on(int i) { if (i == 1) v1music.prev(); else if (i == 2) v1music.toggle(); else v1music.next(); } },
+            new Nx.Seek() { public void to(float x) { v1music.seek(x); } });
+        place(f, nxDeck, 40, 40, 360, H - 50);
+        final TextView head = tv("Buscando música…", 26, TEXT, true);
+        head.setTypeface(Nx.bold());
+        placeWrap(f, head, 448, 36);
+        final View close = new View(this) { @Override protected void onDraw(Canvas c) { c.save(); c.scale(s, s); Nx.closeBtn(c, getWidth() / s / 2, getHeight() / s / 2, LIGHT, isPressed()); c.restore(); }
+            @Override protected void drawableStateChanged() { super.drawableStateChanged(); invalidate(); } };
+        place(f, close, W0 - 92, 12, 80, 80);
+        close.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { nxClose(); } });
+        final android.widget.ListView lv = new android.widget.ListView(this);
+        nxList = lv;
+        lv.setDivider(null); lv.setCacheColorHint(Color.TRANSPARENT); lv.setSelector(new ColorDrawable(Color.TRANSPARENT)); lv.setVerticalScrollBarEnabled(false);
+        place(f, lv, 440, 96, W0 - 440 - 28, H - 100);
+        nxOpen(f);
+        new Thread(new Runnable() { public void run() {
+            final java.util.Map<File, List<File>> m = V1Music.scan();
+            h.post(new Runnable() { public void run() {
+                if (nxList != lv) return;
+                nxFound = m;
+                if (m.isEmpty()) { head.setText("Conecta un USB con música"); return; }
+                File cur = v1music.current();
+                nxDir = cur != null && m.containsKey(cur.getParentFile()) ? cur.getParentFile() : m.size() == 1 ? m.keySet().iterator().next() : null;
+                nxFill(lv, head);
+            } });
+        } }).start();
+    }
+
+    private void nxFill(final android.widget.ListView lv, final TextView head) {
+        final List<File> dirs = new ArrayList<File>(nxFound.keySet());
+        final List<File> songs = nxDir != null ? nxFound.get(nxDir) : null;
+        head.setText(nxDir == null ? "Carpetas" : (dirs.size() > 1 ? "‹  " : "") + nxDir.getName());
+        head.setOnClickListener(nxDir == null || dirs.size() < 2 ? null : new View.OnClickListener() { public void onClick(View v) { nxDir = null; nxFill(lv, head); } });
+        final float k = s;
+        lv.setAdapter(new BaseAdapter() {
+            public int getCount() { return songs != null ? songs.size() : dirs.size(); }
+            public Object getItem(int i) { return i; }
+            public long getItemId(int i) { return i; }
+            public View getView(int i, View cv, ViewGroup p) {
+                Nx.Row r = cv instanceof Nx.Row ? (Nx.Row) cv : new Nx.Row(Main.this, k, LIGHT);
+                if (songs != null) { String n = songs.get(i).getName(); int dot = n.lastIndexOf('.'); r.title = dot > 0 ? n.substring(0, dot) : n; r.sub = ""; r.folder = false; r.on = songs.get(i).equals(v1music.current()); }
+                else { int c = nxFound.get(dirs.get(i)).size(); r.title = dirs.get(i).getName(); r.sub = c == 1 ? "1 canción" : c + " canciones"; r.folder = true; r.on = false; }
+                r.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, (int) (66 * k)));
+                r.invalidate();
+                return r;
+            }
+        });
+        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() { public void onItemClick(AdapterView<?> a, View v, int i, long id) {
+            if (songs != null) v1music.playQueue(songs, i); else { nxDir = dirs.get(i); nxFill(lv, head); }
+        } });
+        android.view.animation.TranslateAnimation in = new android.view.animation.TranslateAnimation(60 * s, 0, 0, 0);
+        in.setDuration(260); in.setInterpolator(new android.view.animation.DecelerateInterpolator(2f));
+        android.view.animation.LayoutAnimationController lc = new android.view.animation.LayoutAnimationController(in, 0.08f);
+        lv.setLayoutAnimation(lc);
+        lv.startLayoutAnimation();
     }
 
     // ───────────────────────── StradaV1: tras 2 min sin tocar, solo el mapa ─────────────────────────
@@ -7850,6 +8191,10 @@ public class Main extends Activity {
     }
 
     private void v1RenderMusic() {
+        if (nxDeck != null) nxDeck.invalidate();
+        if (nxList != null && nxList.getAdapter() != null) ((BaseAdapter) nxList.getAdapter()).notifyDataSetChanged();
+        if (nxPlayer != null) { nxPlayer.invalidate(); return; }
+        if (nxOn()) return;
         if (v1MusicBox == null || v1music == null) return;
         boolean has = v1music.hasTrack();
         v1MusicTitle.setText(has ? v1music.title : "Música del USB");
@@ -7879,37 +8224,10 @@ public class Main extends Activity {
     private void v1MusicBrowser() {
         if (SDK >= 23 && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_V1_MAP);
-            toast("Da permiso para leer el USB y vuelve a tocar el reproductor");
+            toast("Da permiso para leer el USB y vuelve a tocar Música");
             return;
         }
-        toast("Buscando música…");
-        new Thread(new Runnable() { public void run() {
-            final java.util.Map<File, List<File>> found = V1Music.scan();
-            h.post(new Runnable() { public void run() {
-                if (found.isEmpty()) { toast("No encontré música: conecta un USB con canciones (mp3, flac, m4a…)"); return; }
-                final List<File> dirs = new ArrayList<File>(found.keySet());
-                CharSequence[] names = new CharSequence[dirs.size()];
-                for (int i = 0; i < dirs.size(); i++) names[i] = "📁  " + dirs.get(i).getName() + "   (" + found.get(dirs.get(i)).size() + ")";
-                new TB(Main.this, dlg()).setTitle("Música").setItems(names, new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) { v1MusicFolder(dirs.get(w), found.get(dirs.get(w))); }
-                }).setNegativeButton("Cerrar", null).show();
-            }});
-        }}).start();
-    }
-
-    private void v1MusicFolder(final File dir, final List<File> songs) {
-        CharSequence[] names = new CharSequence[songs.size() + 1];
-        names[0] = "▶  Reproducir todo";
-        for (int i = 0; i < songs.size(); i++) {
-            String n = songs.get(i).getName();
-            int dot = n.lastIndexOf('.');
-            names[i + 1] = "♪  " + (dot > 0 ? n.substring(0, dot) : n);
-        }
-        new TB(this, dlg()).setTitle(dir.getName()).setItems(names, new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) { v1music.playQueue(songs, Math.max(0, w - 1)); }
-        }).setNegativeButton("Atrás", new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) { v1MusicBrowser(); }
-        }).show();
+        nxMusic();
     }
 
     /** StradaV1: lector del ordenador de a bordo de las pantallas TS (com.ts.MainUI). */
@@ -7972,6 +8290,7 @@ public class Main extends Activity {
     }
 
     private void v1RenderIdle() {
+        if (nxClock != null) { nxClockText(); return; }
         if (v1IdleClock == null) return;
         boolean h24 = !"12".equals(prefs.getString("clock", "auto")) && ("24".equals(prefs.getString("clock", "auto")) || android.text.format.DateFormat.is24HourFormat(this));
         v1IdleClock.setText(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(new Date()));
@@ -8000,13 +8319,15 @@ public class Main extends Activity {
 
     /** Lo que flota sobre el mapa (la guía de la ruta, si hay, se queda a la vista). */
     private View[] v1Floating() {
-        return new View[]{v1Rail, crSearch, crPill, crCtl, crStripBox, crObdBox, crHandle, v1Hud, v1MusicBox,
+        return new View[]{nxOn() ? null : v1Rail, crSearch, crPill, crCtl, crStripBox, crObdBox, crHandle, v1Hud, v1MusicBox,
             Nav.active != null ? null : crNavBox};
     }
 
     private final Runnable v1IdleRun = new Runnable() { public void run() {
         if (!(premium && Prem.cristal()) || v1Rail == null) return;
+        if (nxSheet != null || settingsView != null || drawer != null) { h.postDelayed(v1IdleRun0(), V1_IDLE_MS); return; }
         v1Idle = true;
+        nxDock(false);
         if (v1IdleBox != null) {   // en reposo: solo el mapa, la hora y la temperatura de fuera
             v1RenderIdle();
             if (v1IdleBox.getVisibility() != View.VISIBLE) {
@@ -8023,12 +8344,15 @@ public class Main extends Activity {
     }};
     private static final int R_V1_HID = 0x7f0f1a01;
 
+    private Runnable v1IdleRun0() { return v1IdleRun; }
+
     /** Vuelve a mostrar todo y cuenta otros 2 minutos. */
     private void v1Wake() {
         h.removeCallbacks(v1IdleRun);
         if (v1Idle) {
             v1Idle = false;
             v1ClockVis();
+            nxDock(true);
             for (View v : v1Floating()) {
                 if (v == null) continue;
                 v.animate().cancel();
@@ -8044,8 +8368,9 @@ public class Main extends Activity {
     private TextView v1OilTv, v1TempTv;
 
     /** Temperatura exterior del termómetro del coche (pantallas FYT con caja CAN); si no llega, nada. */
+    private static final float V1_OILW = 158;
     private float v1PillExtra() {
-        float e = v1OilTv != null ? 128 : 0;
+        float e = v1OilTv != null ? V1_OILW : 0;
         if (v1TempTv != null && v1TempTv.getVisibility() == View.VISIBLE) e += 60;
         return e;
     }
@@ -8102,7 +8427,7 @@ public class Main extends Activity {
                     int was = themeKey();
                     themeForce = true;
                     applyTheme();
-                    if (was != themeKey()) { applyAccent(); rebuild(); }
+                    if (was != themeKey()) nxFade();
                 }
             }
         }
@@ -8129,32 +8454,7 @@ public class Main extends Activity {
 
     /** StradaV1: al dar el contacto después de repostar (la autonomía subió), pide directamente el precio del litro. */
     private void v1RefuelDialog(int plusKm) {
-        final android.widget.EditText price = new android.widget.EditText(this);
-        price.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        price.setHint("Precio del litro (€)");
-        price.setText(String.format(new java.util.Locale("es", "ES"), "%.3f", v1Price()));
-        price.setSelectAllOnFocus(true);
-        price.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * s);
-        price.setGravity(Gravity.CENTER);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        int pd = (int) (20 * s);
-        col.setPadding(pd, pd / 2, pd, 0);
-        TextView t = new TextView(this);
-        t.setText("El depósito tiene " + plusKm + " km más de autonomía.\n¿A cuánto has puesto el gasoil?");
-        t.setTextColor(LIGHT ? 0xFF1C1C1E : 0xFFFFFFFF);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 17 * s);
-        col.addView(t);
-        col.addView(price);
-        new TB(this, dlg()).setTitle("⛽ Has repostado").setView(col)
-            .setPositiveButton("Guardar", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
-                try {
-                    float p = Float.parseFloat(price.getText().toString().trim().replace(',', '.'));
-                    if (p > 0.3f && p < 5f) { prefs.edit().putFloat("v1_fuel_price", p).apply(); toast(String.format(new java.util.Locale("es", "ES"), "Gasoil a %.3f €/L", p)); }
-                } catch (Throwable ignored) { }
-            }})
-            .setNegativeButton("Ahora no", null).show();
-        price.requestFocus();
+        nxPump("Has repostado", "Tienes " + plusKm + " km más. ¿A cuánto has puesto el gasoil?");
     }
 
     /**
@@ -8215,19 +8515,13 @@ public class Main extends Activity {
     private static String v1Dur(long min) { return min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min"; }
 
     private void v1ShowTrip(float km, long min, float l100, boolean real, float litres, float euros) {
-        java.util.Locale es = new java.util.Locale("es", "ES");
-        String msg = String.format(es, "🛣  %.1f km\n⏱  %s   ·   %.0f km/h de media\n⛽  %.1f L/100 km  ·  %.2f L\n💶  %.2f €  (a %.3f €/L)\n\n%s",
-            km, v1Dur(min), km / (min / 60f), l100, litres, euros, v1Price(),
-            real ? "Consumo del ordenador de a bordo del coche." : "Consumo estimado (el coche no lo ha enviado).");
-        try {
-            new TB(this, dlg()).setTitle("Resumen del viaje").setMessage(msg)
-                .setPositiveButton("OK", null)
-                .setNeutralButton("Precio y consumo", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { v1EditFuel(); } })
-                .setNegativeButton("Historial", new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { v1ShowTrips(); } })
-                .show();
-        } catch (Throwable ignored) { }
+        List<Nx.Trip> l = nxTrips(false);
+        if (l.isEmpty() || Math.abs(l.get(l.size() - 1).km - km) > 0.01f) {
+            Nx.Trip t = new Nx.Trip();
+            t.t = System.currentTimeMillis() - min * 60000; t.km = km; t.min = min; t.l100 = l100; t.eur = euros;
+            l.add(t);
+        }
+        nxTripSheet(l, "Viaje terminado", real ? null : "Consumo estimado: el coche no lo ha enviado.", true);
     }
 
     /** Precio del gasóleo (€/L) y consumo medio (L/100 km). */
@@ -8258,28 +8552,7 @@ public class Main extends Activity {
     }
 
     /** Registro de viajes (mantener presionado «Aceite» sobre el mapa). */
-    private void v1ShowTrips() {
-        java.util.Locale es = new java.util.Locale("es", "ES");
-        StringBuilder sb = new StringBuilder();
-        float tk = 0, te = 0;
-        try {
-            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
-            java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("dd/MM HH:mm", es);
-            for (int i = a.length() - 1; i >= 0; i--) {
-                org.json.JSONObject o = a.getJSONObject(i);
-                float km = (float) o.optDouble("km"), eur = (float) o.optDouble("eur");
-                tk += km; te += eur;
-                sb.append(String.format(es, "%s  ·  %.1f km  ·  %s  ·  %.2f €\n", df.format(new java.util.Date(o.optLong("t"))),
-                    km, v1Dur(o.optLong("min")), eur));
-            }
-        } catch (Throwable ignored) { }
-        String head = sb.length() == 0 ? "Todavía no hay viajes." : String.format(es, "Total: %.0f km · %.2f €\n\n", tk, te);
-        new TB(this, dlg()).setTitle("Registro de viajes").setMessage(head + sb)
-            .setPositiveButton("OK", null)
-            .setNeutralButton("Precio y consumo", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int w) { v1EditFuel(); } })
-            .show();
-    }
+    private void v1ShowTrips() { nxTripSheet(nxTrips(true), "Mis viajes", null, false); }
 
     /** Abajo a la izquierda de lo libre: una brújula transparente y, al lado, los km desde el último cambio de aceite. */
     private void v1BuildHud() {
@@ -8522,7 +8795,7 @@ public class Main extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setClipChildren(false);
-        Cristal.Glass card = new Cristal.Glass(this, s, 24, false, 0xC20D1117, crStage);
+        Cristal.Glass card = nxOn() ? new NxPanel(this, s, 24, false, NxPanel.TOP) : new Cristal.Glass(this, s, 24, false, 0xC20D1117, crStage);
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
         inner.setPadding((int) (16 * s), (int) (12 * s), (int) (12 * s), (int) (10 * s));
@@ -8534,7 +8807,7 @@ public class Main extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding((int) (16 * s), 0, (int) (8 * s), 0);
         navDistTv = tv("", 38, 0xFFFFFFFF, true);
-        navDistTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        navDistTv.setTypeface(Nx.bold());
         navStepTv = tv("", 18, 0xF2FFFFFF, true);
         navStepTv.setSingleLine(false);
         navStepTv.setMaxLines(2);
@@ -8555,7 +8828,7 @@ public class Main extends Activity {
         v1NextIc = new Nav.ManeuverView(this);
         nx.addView(v1NextIc, new LinearLayout.LayoutParams((int) (32 * s), (int) (32 * s)));
         v1NextTv = tv("", 13, 0xFFFFFFFF, true);
-        v1NextTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        v1NextTv.setTypeface(Nx.bold());
         nx.addView(v1NextTv);
         v1NextBox = nx;
         row.addView(nx, new LinearLayout.LayoutParams(-2, -2));
@@ -8578,7 +8851,7 @@ public class Main extends Activity {
         info.setBackground(ib);
         info.setPadding((int) (12 * s), 0, 0, 0);
         navEtaTv = tv("", 16, 0xFFFFFFFF, true);
-        navEtaTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        navEtaTv.setTypeface(Nx.semi());
         navEtaTv.setSingleLine(true);
         info.addView(navEtaTv, new LinearLayout.LayoutParams(0, -2, 1f));
         camBadgeTv = tv("", 14, Color.WHITE, true);
@@ -8600,10 +8873,10 @@ public class Main extends Activity {
         navEtaTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openNavMenu(); } });
         stop.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { stopInternalNav(); } });
         speedSignTv = null;
-        float navW = vertical ? crNavW : Math.max(crNavW, crEdgeR - crEdgeL - 4);
+        float navW = vertical || nxOn() ? crNavW : Math.max(crNavW, crEdgeR - crEdgeL - 4);
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams((int) (navW * s), -2);
         blp.gravity = Gravity.TOP | Gravity.LEFT;
-        blp.topMargin = (int) ((vertical ? 16 : CR_M) * s);
+        blp.topMargin = (int) ((vertical ? 16 : nxOn() ? 0 : CR_M) * s);
         board.addView(box, blp);
         box.setVisibility(View.GONE);
         navHud = box;
@@ -8639,22 +8912,22 @@ public class Main extends Activity {
 
     /** Arriba a la derecha: la temperatura (abre el clima), los datos del motor, Wi-Fi y Bluetooth. */
     private void crBuildPill() {
-        Cristal.Glass g = crGlass(22);
+        Cristal.Glass g = nxOn() ? new NxPanel(this, s, 22, LIGHT, NxPanel.TOP_RIGHT) : crGlass(22);
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         int n = 0;
         // StradaV1: arriba a la derecha, en el mismo recuadro: km desde el cambio de aceite y temperatura del coche
-        v1OilTv = crTv("", 14, false, true);
+        v1OilTv = crTv("", 16, false, true);
         v1OilTv.setGravity(Gravity.CENTER);
         v1OilTv.setPadding((int) (8 * s), 0, (int) (6 * s), 0);
         v1OilTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { badgeMenu(); } });
         v1OilTv.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { v1ShowTrips(); return true; } });
-        row.addView(v1OilTv, new LinearLayout.LayoutParams((int) (128 * s), -1));
+        row.addView(v1OilTv, new LinearLayout.LayoutParams((int) (V1_OILW * s), -1));
         v1TempTv = crTv("", 15, false, true);
         v1TempTv.setGravity(Gravity.CENTER);
         row.addView(v1TempTv, new LinearLayout.LayoutParams((int) (60 * s), -1));
         if (V1_LOCKED) v1TempTv.setVisibility(View.GONE);
-        int v1Extra = V1_LOCKED ? 128 : 128 + 60;
+        int v1Extra = V1_LOCKED ? (int) V1_OILW : 128 + 60;
         boolean wx = prefs.getBoolean("weather_on", true);
         crWxTv = null; crWxIc = null;
         if (wx) {
@@ -8693,7 +8966,7 @@ public class Main extends Activity {
         row.setPadding((int) (8 * s), 0, (int) (8 * s), 0);
         g.addView(row, new FrameLayout.LayoutParams(-1, -1));
         if (!wx && n == 0) { crPillW = 0; g.setVisibility(View.GONE); }
-        place(board, g, 0, vertical ? 16 : CR_M, Math.max(1, crPillW), 44);
+        place(board, g, 0, vertical ? 16 : nxOn() ? 0 : CR_M, Math.max(1, crPillW), nxOn() ? 54 : 44);
         crPill = g;
     }
 
@@ -8784,6 +9057,7 @@ public class Main extends Activity {
     private void crLimit() {
         int l = limitShown();
         if (crStripV != null) crStripV.setLimit(l, limitOver);
+        if (nxDial != null) nxDial.setLimit(l, limitOver);
         if (crBig != null) crBig.setLimit(l, limitOver);
     }
 
@@ -13873,11 +14147,12 @@ public class Main extends Activity {
         TextView v = new TextView(this);
         v.setText(I18n.t(t));
         v.setTextColor(color);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * s * FONT);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * s * FONT * (V1_LOCKED ? 1.16f : 1f));   // la letra nueva es más estrecha: va más grande
         v.setIncludeFontPadding(false);
         v.setSingleLine(true);
         v.setEllipsize(TextUtils.TruncateAt.END);
-        v.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        if (V1_LOCKED) { Nx.fonts(this); v.setTypeface(medium ? Nx.semi() : Nx.med()); }
+        else v.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
         return v;
     }
 
@@ -14309,6 +14584,7 @@ public class Main extends Activity {
         }
         if (mgGauge != null) mgGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (crStripV != null) crStripV.setSpeed(kmh < 2 ? 0 : v, ok);
+        if (nxDial != null) nxDial.setSpeed(kmh < 2 ? 0 : v, ok);
         if (crBig != null) crBig.setSpeed(kmh < 2 ? 0 : v, ok);
         crLimit();
         if (mgSpeedHead != null) mgSpeedHead.setText(I18n.t("Velocidad") + " · " + (fromObd ? "OBD" : "GPS"));
@@ -15209,7 +15485,7 @@ public class Main extends Activity {
     }
 
     private void applyAccent() {
-        RED = prefs.getInt("accent", 0xFFFE3211);
+        RED = V1_LOCKED ? Nx.RED : prefs.getInt("accent", 0xFFFE3211);
         Cobalto.acc = prefs.getBoolean("cobalto_accent", false) ? RED : 0;   // 2.50 (#130)
         int r = (RED >> 16) & 255, g = (RED >> 8) & 255, b = RED & 255;
         int br = (BG >> 16) & 255, bgc = (BG >> 8) & 255, bb = BG & 255, pct = LIGHT ? 16 : 18;
@@ -15732,6 +16008,10 @@ public class Main extends Activity {
         } else {
             BG = 0xFF15171C; CARD = 0xFF1E2128; INNER = 0xFF262A33; BTN = 0xFF2A2E37; DOCK = 0xFF0D0E11;
             TEXT = 0xFFF2F3F5; MUTED = 0xFF8B9099; SOFT = 0xFFC5C8CE; CIRCLE = 0xFF23262E; ICON = 0xFFFFFFFF;
+        }
+        if (V1_LOCKED) {   // LH's Track: aluminio de día, negro de noche
+            if (LIGHT) { BG = 0xFFDFE3E7; CARD = 0xFFF8F9FA; INNER = 0xFFECEFF1; BTN = 0xFFD9DEE2; DOCK = 0xFFCDD3D8; TEXT = 0xFF101215; MUTED = 0xFF565D65; SOFT = 0xFF33393F; ICON = 0xFF101215; }
+            else { BG = 0xFF0D0E10; CARD = 0xFF1A1C1F; INNER = 0xFF232629; BTN = 0xFF2F3337; DOCK = 0xFF08090A; TEXT = 0xFFF5F6F7; MUTED = 0xFFA0A6AD; SOFT = 0xFFD2D6DA; CIRCLE = 0xFF232629; }
         }
     }
 
@@ -16361,8 +16641,9 @@ public class Main extends Activity {
     private String settingsScrollSub = "";
     private int settingsPendingY = -1;   // posición por restaurar en una página que aún no se ha acomodado
 
+    private int nxCatShown = -1;
     private void closeSettings() {
-        settingsCat = -1;
+        settingsCat = -1; nxCatShown = -1;
         styleTab = -1;
         styleFlip.clear();
         settingsSub = null;
@@ -16393,8 +16674,10 @@ public class Main extends Activity {
         settingsCat = cat;
         if (settingsView != null) root.removeView(settingsView);
         settingsView = new FrameLayout(this);
-        settingsView.setBackgroundColor(BG);
+        if (V1_LOCKED) settingsView.setBackground(new NxPanel.Sheet(s, LIGHT)); else settingsView.setBackgroundColor(BG);
         settingsView.setClickable(true);
+        final boolean nxCat = V1_LOCKED && nxCatShown != cat;
+        nxCatShown = cat;
         root.addView(settingsView, new FrameLayout.LayoutParams(-1, -1));
         // la pantalla de inicio no se dibuja detrás de los Ajustes: en algunas pantallas (Picanto, Android 4.2) se
         // colaba un borde de las tarjetas a través del fondo, y además ahorra trabajo mientras los Ajustes están abiertos
@@ -16433,23 +16716,24 @@ public class Main extends Activity {
             String grp = catGroup(i);
             if (grp != null) {
                 TextView gt = tv("", 10.5f, MUTED, true);
-                gt.setText("LH's Track".equals(grp) ? "LH'S TRACK" : I18n.t(grp).toUpperCase(I18n.loc));
+                gt.setText("LH's Track".equals(grp) ? "LH's Track" : I18n.t(grp));
+                gt.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * s);
                 gt.setPadding((int) (12 * s), (int) (6 * s), 0, (int) (3 * s));
                 side.addView(gt);
             }
             LinearLayout it = new LinearLayout(this);
             it.setGravity(Gravity.CENTER_VERTICAL);
             it.setPadding((int) (12 * s), 0, (int) (8 * s), 0);
-            if (sel) it.setBackground(round(RED_DARK, 12));
-            ImageView ic = icon(CAT_ICONS[i], 20);
-            if (sel) ic.setColorFilter(RED);
-            else if (ICON == 0xFFFFFFFF) ic.setAlpha(0.7f);
-            it.addView(ic, new LinearLayout.LayoutParams((int) (20 * s), (int) (20 * s)));
-            TextView lt = tv(CAT_NAMES[i], 14, sel ? RED : SOFT, sel);
+            if (sel) it.setBackground(round(RED, 12));
+            ImageView ic = icon(CAT_ICONS[i], 24);
+            if (sel) ic.setColorFilter(0xFFFFFFFF);
+            else if (ICON == 0xFFFFFFFF) ic.setAlpha(0.85f);
+            it.addView(ic, new LinearLayout.LayoutParams((int) (24 * s), (int) (24 * s)));
+            TextView lt = tv(CAT_NAMES[i], 16, sel ? 0xFFFFFFFF : TEXT, true);
             lt.setPadding((int) (12 * s), 0, 0, 0);
             it.addView(lt);
             // un poco más bajas desde la 2.42 para que quepan los títulos de los grupos
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, (int) (35 * s));
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, (int) (46 * s));
             ilp.bottomMargin = (int) (2 * s);
             side.addView(it, ilp);
             if (i == 0) {
@@ -16490,7 +16774,9 @@ public class Main extends Activity {
         sc.addView(body, new FrameLayout.LayoutParams(-1, -2));
         if (cat == C_VEHICLE && settingsSub != null) obdHeader(body);
         else {
-        TextView title = tv(CAT_NAMES[cat], 24, TEXT, true);
+        TextView title = tv(CAT_NAMES[cat], 30, TEXT, true);
+        title.setTypeface(Nx.bold());
+        if (nxCat) { sc.setTranslationX(46 * s); sc.setAlpha(0); sc.animate().translationX(0).alpha(1).setDuration(260).setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start(); }
         title.setPadding((int) (4 * s), 0, 0, (int) (14 * s));
         body.addView(title);
         }
@@ -16751,7 +17037,7 @@ public class Main extends Activity {
     }
 
     private LinearLayout section(LinearLayout body, String name) {
-        TextView h2 = tv(I18n.t(name).toUpperCase(I18n.loc), 11, MUTED, true);
+        TextView h2 = tv(I18n.t(name), 16, SOFT, true);
         h2.setPadding((int) (6 * s), (int) (10 * s), 0, (int) (8 * s));
         body.addView(h2);
         LinearLayout card = new LinearLayout(this);
@@ -16777,11 +17063,11 @@ public class Main extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         // separación con el control de la derecha: con letra XL el texto quedaba pegado a los botones (2.19)
         col.setPadding(0, 0, (int) (16 * s), 0);
-        TextView t = tv(title, 15, TEXT, true);
+        TextView t = tv(title, 17, TEXT, true);
         t.setSingleLine(false);
         col.addView(t);
         if (sub != null && sub.length() > 0) {
-            TextView st = tv(sub, 12, MUTED, false);
+            TextView st = tv(sub, 14, MUTED, false);
             st.setSingleLine(false);
             st.setPadding(0, (int) (3 * s), 0, 0);
             col.addView(st);
@@ -16846,17 +17132,19 @@ public class Main extends Activity {
     private void toggle(LinearLayout card, String title, String sub, final boolean on, final IntCb cb) {
         LinearLayout r = rowBase(card, title, sub);
         FrameLayout sw = new FrameLayout(this);
-        sw.setBackground(round(on ? RED : BTN, 14));
+        GradientDrawable swb = round(on ? RED : INNER, 17);
+        if (!on) swb.setStroke(Math.max(1, (int) (1.6f * s)), MUTED);
+        sw.setBackground(swb);
         View knob = new View(this);
         GradientDrawable k = new GradientDrawable();
         k.setShape(GradientDrawable.OVAL);
-        k.setColor(Color.WHITE);
+        k.setColor(on ? Color.WHITE : MUTED);
         knob.setBackground(k);
-        FrameLayout.LayoutParams klp = new FrameLayout.LayoutParams((int) (22 * s), (int) (22 * s));
+        FrameLayout.LayoutParams klp = new FrameLayout.LayoutParams((int) (24 * s), (int) (24 * s));
         klp.gravity = (on ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL;
-        klp.leftMargin = klp.rightMargin = (int) (3 * s);
+        klp.leftMargin = klp.rightMargin = (int) (5 * s);
         sw.addView(knob, klp);
-        r.addView(sw, new LinearLayout.LayoutParams((int) (50 * s), (int) (28 * s)));
+        r.addView(sw, new LinearLayout.LayoutParams((int) (62 * s), (int) (34 * s)));
         r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { cb.on(on ? 0 : 1); } });
     }
 
@@ -19040,12 +19328,12 @@ public class Main extends Activity {
             new IntCb() { public void on(int i) {
                 prefs.edit().putString("clock", i == 1 ? "12" : i == 2 ? "24" : "auto").apply(); updateClock(); showSettings(settingsCat);
             }});
-        v1Toggle(p, "Reproductor de música", "El globo con la carátula, el título y los botones (música del USB)", "v1_player", true);
+        v1Toggle(p, "Reproductor de música", "Sobre la consola, con la carátula y los botones", "v1_player", true);
         v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio, encima de la hora", "v1_show_trip", true);
         v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
         v1Toggle(p, "Fecha en el reloj", "El día de la semana y el mes", "v1_show_date", true);
-        v1Toggle(p, "Brújula", "Abajo a la izquierda", "v1_show_compass", true);
-        v1Toggle(p, "Velocímetro", "Abajo en el centro", "v1_show_speed", true);
+        v1Toggle(p, "Brújula", "Arriba a la izquierda", "v1_show_compass", true);
+        row(p, "Precio y consumo", "El consumo solo se usa si el coche no lo envía", null, new Runnable() { public void run() { v1EditFuel(); } });
         row(p, "Elegir música del USB", "Carpetas y canciones del USB o de la memoria", null, new Runnable() { public void run() { v1MusicBrowser(); } });
     }
 
@@ -20119,10 +20407,11 @@ public class Main extends Activity {
         if (drawer != null) return;
         loadApps();
         drawer = new FrameLayout(this);
-        drawer.setBackgroundColor((BG & 0x00FFFFFF) | 0xF5000000);
+        if (V1_LOCKED) drawer.setBackground(new NxPanel.Sheet(s, LIGHT)); else drawer.setBackgroundColor((BG & 0x00FFFFFF) | 0xF5000000);
         drawer.setClickable(true);
 
-        TextView title = tv("Aplicaciones  ·  Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")", 18, TEXT, true);
+        TextView title = tv(V1_LOCKED ? "Apps" : "Aplicaciones  ·  Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")", V1_LOCKED ? 32 : 18, TEXT, true);
+        if (V1_LOCKED) title.setTypeface(Nx.bold());
         FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-2, -2);
         tlp.leftMargin = (int) (28 * s);
         tlp.topMargin = (int) (20 * s);
@@ -20211,8 +20500,8 @@ public class Main extends Activity {
                     cell.setGravity(Gravity.CENTER_HORIZONTAL);
                     cell.setPadding(0, (int) (6 * s), 0, (int) (6 * s));
                     im = new ImageView(Main.this);
-                    cell.addView(im, new LinearLayout.LayoutParams((int) (56 * s), (int) (56 * s)));
-                    lb = tv("", 13, SOFT, false);
+                    cell.addView(im, new LinearLayout.LayoutParams((int) (68 * s), (int) (68 * s)));
+                    lb = tv("", 15, TEXT, true);
                     lb.setGravity(Gravity.CENTER);
                     lb.setPadding((int) (4 * s), (int) (8 * s), (int) (4 * s), 0);
                     cell.addView(lb, new LinearLayout.LayoutParams(-1, -2));
@@ -20295,6 +20584,14 @@ public class Main extends Activity {
         drawer.addView(grid, glp);
 
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
+        if (V1_LOCKED) {   // sube como las demás pantallas y los iconos entran por filas
+            drawer.setTranslationY(root.getHeight());
+            drawer.animate().translationY(0).setDuration(380).setInterpolator(new android.view.animation.DecelerateInterpolator(2.4f)).start();
+            android.view.animation.AnimationSet in = new android.view.animation.AnimationSet(true);
+            in.addAnimation(new android.view.animation.TranslateAnimation(0, 0, 70 * s, 0)); in.addAnimation(new android.view.animation.AlphaAnimation(0, 1));
+            in.setDuration(360); in.setInterpolator(new android.view.animation.DecelerateInterpolator(2f));
+            grid.setLayoutAnimation(new android.view.animation.GridLayoutAnimationController(in, 0.06f, 0.14f));
+        }
     }
 
     // ── apps ocultas del cajón ──

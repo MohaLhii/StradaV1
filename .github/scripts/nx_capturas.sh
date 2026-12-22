@@ -1,0 +1,36 @@
+#!/bin/bash
+# LH's Track: capturas del rediseño con el mapa descargado. Uso: nx_capturas.sh APK CARPETA
+APK=$1; OUT=$2; PKG=com.stradaos.launcher.debug; ACT=$PKG/com.stradaos.launcher.Main; mkdir -p "$OUT"
+adb wait-for-device
+for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 3; done
+sleep 8; adb shell input keyevent 82
+adb shell wm size 1024x600; adb shell wm density 160; sleep 4
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+go() { adb shell am start -n $ACT --es prueba "$1" >/dev/null; sleep "${2:-5}"; }
+pos() { for k in 1 2 3; do adb emu geo fix "$1" "$2" >/dev/null 2>&1; sleep 1; done; }
+adb install -r -g "$APK"
+adb shell settings put secure location_mode 3; adb shell settings put secure location_providers_allowed +gps
+adb push spain.map /sdcard/Download/spain.map 2>&1 | tail -1
+adb shell mkdir -p /sdcard/Music/Rock_Golf /sdcard/Music/Viaje_largo
+for f in Pista*.mp3; do adb push "$f" "/sdcard/Music/Rock_Golf/" >/dev/null; done; adb push "Pista 1.mp3" /sdcard/Music/Viaje_largo/ >/dev/null
+pos -0.0400 39.9860
+go saltar 12; go idioma:es 5; go unidad:km 3; go mapa-archivo:/sdcard/Download/spain.map 10; go nx-dia 3
+# arranque en frío: animación grabada
+adb shell am force-stop $PKG
+adb shell screenrecord --time-limit 9 --bit-rate 8000000 /sdcard/arranque.mp4 & sleep 1.5
+adb shell am start -n $ACT >/dev/null; wait; adb pull /sdcard/arranque.mp4 "$OUT/arranque.mp4" >/dev/null
+pos -0.0400 39.9860; sleep 4; shot 01-dia
+go musica-demo 5; shot 02-dia-musica
+go nx-noche 5; shot 03-noche
+go vel-alerta:87 3; shot 04-velocidad; go vel-alerta:0 2
+go nx-viajes 4; shot 05-viaje-fin; go nx-cerrar 2
+go nx-surtidor 4; shot 06-surtidor; go nx-cerrar 2
+go musica-elegir 6; shot 07-musica; go nx-cerrar 2
+go ajustes:4 4; shot 08-ajustes; adb shell input keyevent 4; sleep 2
+adb shell input tap 848 555; sleep 4; shot 09-apps; adb shell input keyevent 4; sleep 2
+go nx-dia 4; go nx-viajes 4; shot 10-viaje-dia; go nx-cerrar 2; go ajustes:1 4; shot 11-ajustes-dia; adb shell input keyevent 4; sleep 2
+go nav-ir:39.9700,-0.0500,Burriana 14; shot 12-ruta; go nav-salir 4; shot 13-tras-ruta
+adb shell dumpsys gfxinfo $PKG | sed -n 1,30p > "$OUT/fluidez.txt"
+sleep 66; shot 14-reposo; adb shell input tap 500 300; sleep 2; shot 15-despierta
+adb logcat -d | grep -E "FATAL EXCEPTION" -A15 > "$OUT/errores.txt" || true
+adb logcat -d | grep -iE "StradaOS|Guard" | tail -60 > "$OUT/registro.txt" || true

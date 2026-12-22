@@ -44,6 +44,11 @@ final class V1Music {
 
     boolean hasTrack() { return idx >= 0 && idx < queue.size(); }
 
+    File current() { return hasTrack() ? queue.get(idx) : null; }
+    /** Parte de la canción que ha sonado, 0…1. */
+    float progress() { try { return mp != null && mp.getDuration() > 0 ? mp.getCurrentPosition() / (float) mp.getDuration() : 0; } catch (Throwable e) { return 0; } }
+    void seek(float f) { try { if (mp != null) mp.seekTo((int) (f * mp.getDuration())); } catch (Throwable ignored) { } }
+
     // ───────────────────────── búsqueda ─────────────────────────
 
     /** Carpetas con música («carpeta» → canciones ordenadas), buscando en los USB, la tarjeta y la memoria. */

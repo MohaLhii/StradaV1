@@ -148,7 +148,7 @@ final class Cristal {
         private long every() { return Math.max(Build.VERSION.SDK_INT < 21 ? 700 : 350, Math.min(3000, cost * 30)); }
 
         private final Runnable shoot = new Runnable() { public void run() {
-            try { if (isShown()) take(false); }
+            try { if (isShown() && !glasses.isEmpty()) take(false); }
             catch (Throwable e) { Guard.log("Cristal: foto del mapa: " + e); }
             postDelayed(this, every());
         }};

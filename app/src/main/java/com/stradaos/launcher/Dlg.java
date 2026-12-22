@@ -90,8 +90,9 @@ class Dlg extends AlertDialog {
         TextView v = new TextView(getContext());
         v.setText(t);
         v.setTextColor(color);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * S * Main.FONT);
-        v.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 1.16f * S * Main.FONT);
+        Nx.fonts(getContext());
+        v.setTypeface(bold ? Nx.bold() : Nx.med());
         return v;
     }
 
@@ -129,7 +130,7 @@ class Dlg extends AlertDialog {
     private View card(int maxH) {
         Context c = getContext();
         Card card = new Card(c, maxH);
-        GradientDrawable bg = round(Main.CARD, 28);
+        GradientDrawable bg = round(Main.CARD, 22);
         bg.setStroke(Math.max(1, px(1)), Main.LIGHT ? 0x1A000000 : 0x26FFFFFF);
         card.setBackground(bg);
 
@@ -149,7 +150,7 @@ class Dlg extends AlertDialog {
 
         if (hasTitle) {
             TextView t = text(title, 21, Main.TEXT, true);
-            t.setGravity(Gravity.CENTER_HORIZONTAL);
+            t.setGravity(Gravity.LEFT);
             t.setMaxLines(3);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setPadding(px(28), 0, px(28), 0);
@@ -159,7 +160,8 @@ class Dlg extends AlertDialog {
             View pill = new View(c);
             pill.setBackground(round(Main.RED, 2));
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(38), px(4));
-            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            lp.gravity = Gravity.LEFT;
+            lp.leftMargin = px(28);
             lp.topMargin = px(11);
             lp.bottomMargin = px(hasList ? 8 : 10);
             line.addView(pill, lp);
@@ -172,7 +174,7 @@ class Dlg extends AlertDialog {
             boolean brief = !p.diag && msg.length() <= 160 && msg.toString().indexOf('\n') < 0;
             TextView m = text(msg, p.diag ? 14.5f : 16, p.diag ? Main.TEXT : Main.SOFT, false);
             m.setLineSpacing(0, 1.22f);
-            m.setGravity(brief ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
+            m.setGravity(Gravity.LEFT);
             m.setPadding(px(28), px(4), px(28), px(hasList || p.view != null ? 8 : 12));
             if (!hasList && p.view == null) {
                 ScrollView sv = new ScrollView(c);
@@ -300,15 +302,15 @@ class Dlg extends AlertDialog {
             b.setGravity(Gravity.CENTER);
             b.setSingleLine(true);
             b.setEllipsize(TextUtils.TruncateAt.END);
-            b.setBackground(button(main ? Main.RED : Main.BTN, 25));
+            b.setBackground(button(main ? Main.RED : Main.BTN, 16));
             b.setPadding(px(12), 0, px(12), 0);
             b.setClickable(true);
             b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
                 if (ls[i] != null) ls[i].onClick(Dlg.this, which[i]);
                 dismiss();
             }});
-            LinearLayout.LayoutParams lp = stack ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(50))
-                    : new LinearLayout.LayoutParams(0, px(50), 1);
+            LinearLayout.LayoutParams lp = stack ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(58))
+                    : new LinearLayout.LayoutParams(0, px(58), 1);
             if (added > 0) { if (stack) lp.topMargin = px(10); else lp.leftMargin = px(10); }
             bar.addView(b, lp);
             added++;
