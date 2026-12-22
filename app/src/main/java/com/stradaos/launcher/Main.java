@@ -4308,7 +4308,7 @@ public class Main extends Activity {
             if (camBadgeTv != null) camBadgeTv.setVisibility(View.GONE);
             if (crPill != null && !v1Idle && crPill.getVisibility() == View.GONE) crPill.setVisibility(View.VISIBLE);
             if (v1IdleBox != null && v1IdleBox.getVisibility() != View.VISIBLE) v1ClockVis();
-            if (nxStrip != null) nxStrip.setTranslationY(0);
+            nxStripFit(0);
             if (nxOn() && v1Hud != null && !v1Idle && v1Hud.getVisibility() == View.GONE && prefs.getBoolean("v1_show_compass", true)) v1Hud.setVisibility(View.VISIBLE);
             mapTagBox.setVisibility(V1_LOCKED && mapTagBox == crSearch ? View.GONE : View.VISIBLE);
             return;
@@ -4364,7 +4364,7 @@ public class Main extends Activity {
     private void v1NavExtras(Nav.Route r, boolean mph) {
         if (crPill != null) crPill.setVisibility(View.GONE);   // el cartel ocupa toda la parte de arriba
         if (nxOn() && v1Hud != null) v1Hud.setVisibility(View.GONE);
-        if (nxStrip != null) nxStrip.setTranslationY(Math.max(0, navHud != null ? navHud.getHeight() - 92 * s : 0));
+        nxStripFit(navHud != null ? navHud.getHeight() / s : 0);
         if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE && !v1Idle) v1IdleBox.setVisibility(View.GONE);
         if (navEtaTv != null && v1NextBox != null) {
             long min = Math.max(1, Math.round(Nav.remDurS / 60.0));
@@ -7655,7 +7655,7 @@ public class Main extends Activity {
         if (liveMap != null) {
             liveMap.setPads(p[11] * s, p[12] * s, vertical || nxOn() ? p[13] * s : 0);
             liveMap.setBottomCover(p[13] * s);
-            if (nxOn()) liveMap.setAttributionCentered((234 + (mapW - 234) / 2) * s, (boardH - 94 - 6) * s);
+            if (nxOn()) liveMap.setAttributionCentered((234 + (mapW - 234 - (nxPlayer != null ? 436 : 0)) / 2) * s, (boardH - 94 - 6) * s);
             else liveMap.setAttributionCentered((p[11] + (mapW - p[11] - p[12]) / 2) * s, (boardH - 4) * s);
         }
         for (View v : new View[]{crPanel, crHandle, crNavBox, crSearch, crPill, crCtl, crStripBox, crObdBox}) crDirty(v);
@@ -7926,6 +7926,17 @@ public class Main extends Activity {
         android.animation.TimeInterpolator in = show ? new android.view.animation.DecelerateInterpolator(2.2f) : new android.view.animation.AccelerateInterpolator(1.6f);
         nxConsole.animate().translationY(show ? 0 : 240 * s).setDuration(show ? 420 : 600).setInterpolator(in).start();
         nxDial.animate().translationY(show ? 0 : 250 * s).setDuration(show ? 460 : 560).setInterpolator(in).start();
+    }
+
+    /** Con el cartel de la ruta arriba, la regleta del mapa baja y se acorta para no chocar con el reproductor. */
+    private void nxStripFit(float navH) {
+        if (nxStrip == null) return;
+        float y = Math.max(92, navH + 2), bottom = nxPlayer != null ? boardH - 94 - 100 : boardH - 94;
+        int top = (int) (y * s), hh = (int) (Math.min(304, bottom - y) * s);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) nxStrip.getLayoutParams();
+        if (lp.topMargin == top && lp.height == hh) return;
+        lp.topMargin = top; lp.height = hh;
+        nxStrip.setLayoutParams(lp);
     }
 
     private void nxHidePlayer() {
@@ -8831,7 +8842,8 @@ public class Main extends Activity {
         nx.addView(v1NextIc, new LinearLayout.LayoutParams((int) (32 * s), (int) (32 * s)));
         v1NextTv = tv("", 13, 0xFFFFFFFF, true);
         v1NextTv.setTypeface(Nx.bold());
-        nx.addView(v1NextTv);
+        v1NextTv.setGravity(Gravity.CENTER);
+        nx.addView(v1NextTv, new LinearLayout.LayoutParams((int) (74 * s), -2));
         v1NextBox = nx;
         row.addView(nx, new LinearLayout.LayoutParams(-2, -2));
         inner.addView(row, new LinearLayout.LayoutParams(-1, -2));
@@ -16636,7 +16648,7 @@ public class Main extends Activity {
     // StradaV1: un solo tema (Moha's Theme) que no se puede cambiar: sin Personalización, Apariencia ni Pantalla de inicio
     static final int[] CAT_ORDER = {0, C_DOCK, C_VEHICLE, C_MAINT, C_MAP, C_MUSIC, C_CONN, C_SYS, C_ABOUT};
     /** Título del grupo que empieza en esta categoría (barra lateral de Ajustes), o null. */
-    static String catGroup(int c) { return c == C_STYLE ? "Pantalla" : c == C_VEHICLE ? "Tu carro" : c == C_SYS ? "LH's Track" : null; }
+    static String catGroup(int c) { return c == C_STYLE ? "Pantalla" : c == C_VEHICLE ? "Tu coche" : c == C_SYS ? "LH's Track" : null; }
 
     private android.widget.ScrollView settingsScroll;
     private int settingsScrollCat = -1;
