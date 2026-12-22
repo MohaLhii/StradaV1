@@ -2129,13 +2129,13 @@ public class LiveMapView extends View {
     }
 
     private static int poiTextColor(int cat, int fallback) {
-        if (cat == OfflineMap.CAT_PARK) return 0xFF2E7D32;
+        if (cat == OfflineMap.CAT_PARK && Main.MAP_LIGHT) return 0xFF2E7D32;
         if (!Main.MAP_LIGHT) {   // de noche, tonos claros: los oscuros no se leían sobre el mapa
             if (cat == OfflineMap.CAT_FOOD) return 0xFFFFB866;
             if (cat == OfflineMap.CAT_SHOP) return 0xFFD9B8FF;
             if (cat == OfflineMap.CAT_FUEL) return 0xFFFF8F88;
             if (cat == OfflineMap.CAT_HEALTH || cat == OfflineMap.CAT_PARK) return 0xFF8FE3A0;
-            return def;
+            return fallback;
         }
         if (cat == OfflineMap.CAT_FOOD) return 0xFFC75B00;
         if (cat == OfflineMap.CAT_SHOP) return 0xFF7B1FA2;
