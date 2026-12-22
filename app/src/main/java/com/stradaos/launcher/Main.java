@@ -7843,7 +7843,7 @@ public class Main extends Activity {
             if (obdBar != null) obdBar.setColors(Cristal.text(LIGHT), Cristal.muted(LIGHT));
         }
         // reproductor
-        if (prefs.getBoolean("v1_player", true)) {
+        if (prefs.getBoolean("v1_musica", false)) {
             float pw = Math.min(450, W0 - 250);
             nxPlayer = new Nx.Player(this, s, LIGHT, nxTrack, new Nx.Pick() { public void on(int i) {
                 if (i == 0 || !v1music.hasTrack()) v1MusicBrowser();
@@ -7868,7 +7868,7 @@ public class Main extends Activity {
                 new Runnable() { public void run() { if ("fn:carset".equals(t)) pickCarSettings(); else dockMenu(n, null); } }));
         }
         keys.add(new Nx.Key("flag", "Fin viaje", null, new Runnable() { public void run() { nxFinish(); } }, new Runnable() { public void run() { v1ShowTrips(); } }));
-        keys.add(new Nx.Key("music", "Música", null, new Runnable() { public void run() { v1MusicBrowser(); } }, null));
+        if (prefs.getBoolean("v1_musica", false)) keys.add(new Nx.Key("music", "Música", null, new Runnable() { public void run() { v1MusicBrowser(); } }, null));
         keys.add(new Nx.Key("apps", "Apps", null, new Runnable() { public void run() { openDrawer(); } }, null));
         keys.add(new Nx.Key("settings", "Ajustes", null, new Runnable() { public void run() { openSettings(); } }, null));
         nxConsole = new Nx.Console(this, s, LIGHT, keys);
@@ -7945,8 +7945,8 @@ public class Main extends Activity {
     }
 
     private void nxHidePlayer() {
-        new TB(this, dlg()).setTitle("Quitar el reproductor").setMessage("Dejará de verse en la pantalla principal. Puedes volver a ponerlo en Ajustes, en Barra de apps.")
-            .setPositiveButton("Quitar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { prefs.edit().putBoolean("v1_player", false).apply(); rebuild(); } })
+        new TB(this, dlg()).setTitle("Quitar el reproductor").setMessage("Se quitará también el botón Música. Puedes volver a ponerlo en Ajustes, en Barra de apps.")
+            .setPositiveButton("Quitar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { prefs.edit().putBoolean("v1_musica", false).apply(); rebuild(); } })
             .setNegativeButton("Cancelar", null).show();
     }
 
@@ -8175,7 +8175,7 @@ public class Main extends Activity {
 
     private void v1BuildMusicCard() {
         v1MusicBox = null;
-        if (vertical || !prefs.getBoolean("v1_player", true)) return;
+        if (vertical || !prefs.getBoolean("v1_musica", false)) return;
         if (v1music == null) v1music = new V1Music(this);
         v1music.setListener(new V1Music.Listener() { public void onMusic() { v1RenderMusic(); } });
         Cristal.Glass g = crGlass(24);
@@ -8227,7 +8227,7 @@ public class Main extends Activity {
         View.OnLongClickListener hide = new View.OnLongClickListener() { public boolean onLongClick(View v) {
             new TB(Main.this, dlg()).setTitle("Reproductor").setMessage("¿Quitar el globo del reproductor de la pantalla de inicio? Se vuelve a poner en Ajustes → Barra de apps.")
                 .setPositiveButton("Quitar", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
-                    prefs.edit().putBoolean("v1_player", false).apply(); rebuild();
+                    prefs.edit().putBoolean("v1_musica", false).apply(); rebuild();
                 }}).setNegativeButton("Cancelar", null).show();
             return true;
         }};
@@ -18773,7 +18773,7 @@ public class Main extends Activity {
     private void catMusic(LinearLayout body) {
         if (V1_LOCKED) {
             LinearLayout m = section(body, "Reproductor de LH's Track");
-            v1Toggle(m, "Reproductor en el inicio", "El globo con la carátula, el título y los botones", "v1_player", true);
+            v1Toggle(m, "Reproductor en el inicio", "El globo con la carátula, el título y los botones", "v1_musica", false);
             row(m, "Elegir música del USB", "Carpetas y canciones del USB o de la memoria", null, new Runnable() { public void run() { v1MusicBrowser(); } });
         }
         LinearLayout ma = section(body, "App de música");
@@ -19421,7 +19421,7 @@ public class Main extends Activity {
             new IntCb() { public void on(int i) {
                 prefs.edit().putString("clock", i == 1 ? "12" : i == 2 ? "24" : "auto").apply(); updateClock(); showSettings(settingsCat);
             }});
-        v1Toggle(p, "Reproductor de música", "Sobre la consola, con la carátula y los botones", "v1_player", true);
+        v1Toggle(p, "Música", "Botón en la barra y reproductor en la pantalla principal", "v1_musica", false);
         v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio, encima de la hora", "v1_show_trip", true);
         v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
         v1Toggle(p, "Fecha en el reloj", "El día de la semana y el mes", "v1_show_date", true);
