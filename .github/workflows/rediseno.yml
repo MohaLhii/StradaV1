@@ -66,7 +66,7 @@ jobs:
           target: default
           disable-animations: false
           disk-size: 6000M
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -skin 1024x600
           script: bash .github/scripts/nx_capturas.sh LHs-Track-nuevo.apk salida
       - if: always()
         run: |

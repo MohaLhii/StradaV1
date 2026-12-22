@@ -7882,6 +7882,8 @@ public class Main extends Activity {
         nxClock = new Nx.Clock(this, s, LIGHT, new Runnable() { public void run() { nxTripSheet(nxTrips(true), "Mis viajes", null, false); } });
         place(board, nxClock, W0 / 2 - 180, 0, 360, 146);
         v1IdleBox = nxClock;
+        // cada pieza se guarda ya dibujada: cuando el mapa se mueve debajo, no hay que volver a pintarlas
+        for (View x : new View[]{nxConsole, nxDial, nxClock, nxStrip, nxPlayer, v1Hud, crPill}) if (x != null) x.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         crApply(crPlaces(false, true));
         if (liveMap != null) liveMap.setFloating(crNavBox, crPill, nxStrip, nxDial, nxClock, nxPlayer, v1Hud, crObdBox);
         v1RenderOil(); v1RenderTemp();

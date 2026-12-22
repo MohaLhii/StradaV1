@@ -675,7 +675,7 @@ final class Nx {
                 icon(c, ic[i], cx, my, i == 2 ? 24 : 25, i == 2 || p[i] > 0.5f ? 0xFFFFFFFF : ink(light), RED);
             }
             if (has) { g.setColor(groove(light)); c.drawRect(x0 + q, y1 - 3, w, y1, g); g.setColor(RED); c.drawRect(x0 + q, y1 - 3, x0 + q + (w - x0 - q) * Math.max(0, Math.min(1, t.progress())), y1, g); }
-            if (busy) again(); else { rest(); if (on) postInvalidateDelayed(70); }
+            if (busy) again(); else { rest(); if (on) postInvalidateDelayed(110); }
         }
         @Override int hit(float x, float y) {
             float w = getWidth() / k, h = getHeight() / k; if (x < 14 || y < 14 || y > h - 14) return -1;
