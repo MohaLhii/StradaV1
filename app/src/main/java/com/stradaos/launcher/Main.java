@@ -7867,6 +7867,7 @@ public class Main extends Activity {
             keys.add(new Nx.Key(t.startsWith("fn:") ? t.substring(3) : "", v1Short(t, i), bmp, new Runnable() { public void run() { runDock(n); } },
                 new Runnable() { public void run() { if ("fn:carset".equals(t)) pickCarSettings(); else dockMenu(n, null); } }));
         }
+        keys.add(new Nx.Key("flag", "Fin viaje", null, new Runnable() { public void run() { nxFinish(); } }, new Runnable() { public void run() { v1ShowTrips(); } }));
         keys.add(new Nx.Key("music", "Música", null, new Runnable() { public void run() { v1MusicBrowser(); } }, null));
         keys.add(new Nx.Key("apps", "Apps", null, new Runnable() { public void run() { openDrawer(); } }, null));
         keys.add(new Nx.Key("settings", "Ajustes", null, new Runnable() { public void run() { openSettings(); } }, null));
@@ -7988,7 +7989,7 @@ public class Main extends Activity {
         String trip = "";
         if (prefs.getBoolean("v1_show_trip", true)) {
             float km = v1TripKm(prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0), l = v1ts != null ? v1ts.aveL100() : Float.NaN;
-            trip = String.format(Nx.ES, "%.1f km    %.1f L/100", km, Float.isNaN(l) ? v1L100() : l);
+            trip = Float.isNaN(l) ? String.format(Nx.ES, "%.1f km    aprox. %.1f L/100", km, v1L100()) : String.format(Nx.ES, "%.1f km    %.1f L/100", km, l);
         }
         v1TripShown = System.currentTimeMillis();
         nxClock.set(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(now), "", prefs.getBoolean("v1_show_date", true) ? d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1) : "",
@@ -8043,9 +8044,40 @@ public class Main extends Activity {
             Nx.fonts(this);
             Nx.TripView v = new Nx.TripView(this, s, LIGHT, l, title, note, v1Price(), nxCloseRun, new Runnable() { public void run() { nxPump("Precio del gasoil", "Se usa para calcular el gasto de cada viaje."); } });
             if (v1ts != null) v.range = v1ts.rangeKm();
+            final Nx.TripView fv = v;
+            v.fix = new Runnable() { public void run() { nxFixCons(fv); } };
             nxOpen(v);
             if (auto) h.postDelayed(nxAuto, 45000);   // si empiezas a conducir, no se queda tapando el mapa
         } catch (Throwable e) { Guard.log("Viajes: " + e); }
+    }
+
+    /** Tecla «Fin viaje»: cierra el viaje ahora y enseña su desglose, sin esperar a que se detecte que el coche está apagado. */
+    private void nxFinish() {
+        if (V1Ts.detect(this) && !V1Read.on() && !prefs.getBoolean("v1_read_no", false)) {
+            new TB(this, dlg()).setTitle("Leer los datos del coche").setMessage("Para que el resumen use el consumo y los kilómetros del ordenador de a bordo, activa «LH’s Track · datos del coche» en Accesibilidad. Es una sola vez. Solo ve la app del coche y no envía nada.")
+                .setPositiveButton("Activar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { nxReadSetup(); } })
+                .setNegativeButton("Ver sin activar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { v1EndTrip(true); } }).show();
+            return;
+        }
+        v1EndTrip(true);
+    }
+
+    private void nxReadSetup() {
+        try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); toast("Activa «LH’s Track · datos del coche» y vuelve"); }
+        catch (Throwable e) { toast("Esta pantalla no deja abrir Accesibilidad"); }
+    }
+
+    /** Corrige a mano el consumo del último viaje con lo que marca el cuadro. */
+    private void nxFixCons(final Nx.TripView v) {
+        final Nx.Trip t = v.list.get(v.sel);
+        nxOpen(new Nx.Pump(this, s, LIGHT, "Consumo del cuadro", "Pon el que marca el cuadro para este viaje.", 0, new Nx.Price() { public void set(float l) {
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
+                for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.getJSONObject(i); if (o.optLong("t") == t.t) { o.put("l100", l).put("eur", t.km * l / 100f * v1Price()); } }
+                prefs.edit().putString("v1_trips", a.toString()).putFloat("v1_l100", l).apply();
+            } catch (Throwable ignored) { }
+            nxTripSheet(nxTrips(false), "Mis viajes", null, false);
+        } }, nxCloseRun).cons(t.l100));
     }
 
     private void nxPump(String title, String sub) {
@@ -8432,7 +8464,8 @@ public class Main extends Activity {
      * contacto quitado (ACC) → resumen del viaje; contacto puesto → comprobar si se ha repostado.
      */
     private Boolean v1LastNight;
-    private int v1LastAcc = -1;
+    private int v1LastAcc = -1, v1LastDoor;
+    private long v1EngineAt;
     private void v1CarTick() {
         if (v1ts == null || !v1ts.fresh()) return;
         if (themeUses("system")) {
@@ -8448,7 +8481,16 @@ public class Main extends Activity {
                 }
             }
         }
-        int acc = v1ts.get(72);
+        // motor apagado con el contacto puesto, o puerta del conductor abierta con el coche parado: el viaje ha terminado
+        float kmh = currentKmh();
+        boolean still = Float.isNaN(kmh) || kmh < 2;
+        if (v1ts.has(3)) { if (v1ts.get(3) > 0) v1EngineAt = SystemClock.elapsedRealtime(); }
+        boolean stopped = v1EngineAt > 0 && SystemClock.elapsedRealtime() - v1EngineAt > 15000;
+        int door = v1ts.has(61) ? v1ts.get(61) : 0;
+        boolean opened = v1LastDoor == 0 && door > 0;
+        v1LastDoor = door;
+        if (still && (stopped || opened) && prefs.getLong("v1_trip_t0", 0) > 0 && prefs.getFloat("v1_trip_m", 0) >= 500) { v1EngineAt = 0; v1EndTrip(); }
+        int acc = v1ts.has(72) ? v1ts.get(72) : Integer.MIN_VALUE;
         if (acc != Integer.MIN_VALUE) {
             int a = acc > 0 ? 1 : 0;
             if (v1LastAcc == 1 && a == 0 && prefs.getLong("v1_trip_t0", 0) > 0) v1EndTrip();
@@ -8507,13 +8549,32 @@ public class Main extends Activity {
     private float v1L100() { return prefs.getFloat("v1_l100", 5.0f); }
     private float v1Price() { return prefs.getFloat("v1_fuel_price", 1.45f); }
 
-    private void v1EndTrip() {
+    private void v1EndTrip() { v1EndTrip(false); }
+
+    /** force: lo ha pedido el usuario con «Fin viaje» (se enseña aunque el viaje sea muy corto). */
+    private void v1EndTrip(final boolean force) {
+        if (V1Read.busy()) return;
+        float kmh = currentKmh();
+        boolean still = Float.isNaN(kmh) || kmh < 3;
+        if (still && V1Read.on() && V1Ts.detect(this) && hasWindowFocus() && Nav.active == null && (force || prefs.getFloat("v1_trip_m", 0) >= 500)) {
+            if (force) toast("Leyendo los datos del coche…");
+            V1Read.fetch(this, new V1Read.Done() { public void on(V1Read.Data d) { v1EndTripNow(force, d); } });
+        } else v1EndTripNow(force, null);
+    }
+
+    private void v1EndTripNow(boolean force, V1Read.Data rd) {
         long t0 = prefs.getLong("v1_trip_t0", 0), last = prefs.getLong("v1_trip_last", 0);
         float km = v1TripKm(prefs.getFloat("v1_trip_m", 0) / 1000f);
+        if (rd != null && rd.km < km * 0.6f - 1) rd = null;   // el coche ya empezó a contar otro viaje: no es el que se cierra
+        if (rd != null && t0 == 0) { t0 = System.currentTimeMillis() - Math.max(1, rd.min) * 60000L; last = System.currentTimeMillis(); }
+        if (force && rd == null && (t0 == 0 || km < 0.1f)) { v1ShowTrips(); return; }
         prefs.edit().putLong("v1_trip_t0", 0).putFloat("v1_trip_m", 0).apply();
-        if (km < 0.5f || t0 == 0) return;
+        if (rd != null) km = rd.km;
+        if (km < 0.5f && !force || t0 == 0) return;
         long min = Math.max(1, (last - t0) / 60000);
+        if (rd != null && rd.min > 0) min = rd.min;
         float car = v1ts != null ? v1ts.aveL100() : Float.NaN;   // StradaV1: consumo del ordenador de a bordo, si llega
+        if (rd != null) car = rd.l100;
         boolean real = !Float.isNaN(car);
         float l100 = real ? car : v1L100();
         float litres = km * l100 / 100f, euros = litres * v1Price();
@@ -8521,6 +8582,17 @@ public class Main extends Activity {
             org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("t", t0); o.put("km", km); o.put("min", min); o.put("l100", l100); o.put("eur", euros);
+            if (rd != null) {
+                // «Desde la salida» sigue contando si se para menos de 2 h: es el mismo viaje, se actualiza en vez de sumarlo otra vez
+                o.put("car", 1).put("end", System.currentTimeMillis());
+                org.json.JSONObject p = a.length() > 0 ? a.getJSONObject(a.length() - 1) : null;
+                if (p != null && p.optInt("car") == 1 && System.currentTimeMillis() - p.optLong("end") < 3 * 3600000L && km >= p.optDouble("km") && min >= p.optLong("min")) {
+                    o.put("t", p.optLong("t"));
+                    org.json.JSONArray q = new org.json.JSONArray();
+                    for (int i = 0; i < a.length() - 1; i++) q.put(a.get(i));
+                    a = q;
+                }
+            }
             a.put(o);
             org.json.JSONArray b = new org.json.JSONArray();
             for (int i = Math.max(0, a.length() - 100); i < a.length(); i++) b.put(a.get(i));
@@ -8538,7 +8610,7 @@ public class Main extends Activity {
             t.t = System.currentTimeMillis() - min * 60000; t.km = km; t.min = min; t.l100 = l100; t.eur = euros;
             l.add(t);
         }
-        nxTripSheet(l, "Viaje terminado", real ? null : "Consumo estimado: el coche no lo ha enviado.", true);
+        nxTripSheet(l, "Viaje terminado", real ? "Datos del ordenador de a bordo del coche." : "Consumo estimado: el coche no lo ha enviado.", true);
     }
 
     /** Precio del gasóleo (€/L) y consumo medio (L/100 km). */
@@ -8688,6 +8760,9 @@ public class Main extends Activity {
             StringBuilder sb = new StringBuilder();
             sb.append("Estado: ").append(v1ts.state).append('\n');
             sb.append("Temp. (forfan.user.info): ").append(V1Ts.prop("forfan.user.info")).append("\n\n");
+            sb.append("Lectura de Driving data: ").append(V1Read.on() ? "activada" : "sin activar").append(V1Read.log.length() > 0 ? " · " + V1Read.log : "").append('\n');
+            V1Read.Data rd = V1Read.last;
+            if (rd != null) sb.append("Leído: ").append(rd.km).append(" km, ").append(rd.min).append(" min, ").append(rd.l100).append(" L/100, autonomía ").append(rd.range).append("\n\n");
             int[] v = v1ts.base;
             if (v == null) sb.append("Sin datos todavía…\n");
             else {
@@ -16467,7 +16542,7 @@ public class Main extends Activity {
         String o = prefs.getString("v1_daynight", "auto");   // StradaV1: botón día / noche
         if ("day".equals(o)) return false;
         if ("night".equals(o)) return true;
-        if (v1ts != null && v1ts.fresh()) { int w = v1ts.get(59); if (w != Integer.MIN_VALUE) return w > 0; }   // TS: luces de posición
+        if (v1ts != null && v1ts.has(59)) { int w = v1ts.get(59); if (w != Integer.MIN_VALUE) return w > 0; }   // TS: luces de posición
         int l = fytLights();   // FYT: las luces del carro (car_mode); las demás pantallas, el modo oscuro de Android
         if (l >= 0) return l == 1;
         try {
@@ -19351,6 +19426,7 @@ public class Main extends Activity {
         v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
         v1Toggle(p, "Fecha en el reloj", "El día de la semana y el mes", "v1_show_date", true);
         v1Toggle(p, "Brújula", "Arriba a la izquierda", "v1_show_compass", true);
+        if (V1Ts.detect(this)) row(p, "Datos del ordenador de a bordo", V1Read.on() ? "Activado: el fin de viaje usa los números del coche" : "Sin activar: toca para usar el consumo y los km del coche", null, new Runnable() { public void run() { nxReadSetup(); } });
         row(p, "Precio y consumo", "El consumo solo se usa si el coche no lo envía", null, new Runnable() { public void run() { v1EditFuel(); } });
         row(p, "Elegir música del USB", "Carpetas y canciones del USB o de la memoria", null, new Runnable() { public void run() { v1MusicBrowser(); } });
     }

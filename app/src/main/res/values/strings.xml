@@ -3,4 +3,5 @@
     <string name="acc_desc">Permite que LH\'s Track muestre la carátula y la pista de Android Auto leyendo la notificación de Open Headunit. No lee nada más. Si activas «Volver a LH\'s Track al tocar Inicio», también ve qué app se abre, solo para volver a LH\'s Track cuando aparece el menú de fábrica. No guarda ni envía nada.</string>
     <string name="acc_label">Carátula de Android Auto</string>
     <string name="obd_label">Vehículo</string>
+    <string name="v1_read_desc" translatable="false">Lee el consumo y los kilómetros en la pantalla «Driving data» del coche. Solo ve la app del coche, ninguna otra, y no envía nada.</string>
 </resources>

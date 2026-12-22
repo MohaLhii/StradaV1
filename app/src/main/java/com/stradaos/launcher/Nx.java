@@ -211,6 +211,11 @@ final class Nx {
         } else if ("del".equals(n)) {
             a.moveTo(8.2f, 5); a.lineTo(21.5f, 5); a.lineTo(21.5f, 19); a.lineTo(8.2f, 19); a.lineTo(2.5f, 12); a.close(); c.drawPath(a, p);
             p.setColor(acc); c.drawLine(12, 9.5f, 17, 14.5f, p); c.drawLine(17, 9.5f, 12, 14.5f, p);
+        } else if ("flag".equals(n)) {   // bandera de meta
+            c.drawLine(5, 3, 5, 21.5f, p);
+            a.moveTo(5, 4); a.lineTo(20.5f, 4); a.lineTo(20.5f, 14); a.lineTo(5, 14); c.drawPath(a, p);
+            p.setStyle(Paint.Style.FILL); p.setColor(acc);
+            c.drawRect(5.9f, 4.9f, 10.2f, 9, p); c.drawRect(10.2f, 9, 15, 13.1f, p); c.drawRect(15, 4.9f, 19.6f, 9, p);
         } else if ("phone".equals(n)) { r.set(6.5f, 2.5f, 17.5f, 21.5f); c.drawRoundRect(r, 2.8f, 2.8f, p); p.setColor(acc); c.drawLine(10.6f, 18, 13.4f, 18, p);
         } else {   // cualquier otra función
             c.drawCircle(12, 12, 8.6f, p); p.setColor(acc); p.setStyle(Paint.Style.FILL); c.drawCircle(12, 12, 3.2f, p);
@@ -703,7 +708,7 @@ final class Nx {
 
     static final class TripView extends Piece {
         final List<Trip> list; int sel;
-        String title, note; float price; int range = -1;
+        String title, note; float price; int range = -1; Runnable fix;
         private final Runnable close, fuel;
         private final Body body; private final Path bg = new Path(); private final Knob a = new Knob(), b = new Knob();
         private final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF();
@@ -740,7 +745,7 @@ final class Nx {
             text(c, dur(t.min), 40, 272, 30, ink(light), semi(), Paint.Align.LEFT);
             if (range > 0) text(c, "Te quedan " + range + " km de gasoil", 40, 304, 21, soft(light), med(), Paint.Align.LEFT);
             float gx = w - 560;
-            gauge(c, a, gx, 196, vl / 12f, String.format(ES, "%.1f", vl), "L/100", "Consumo medio");
+            gauge(c, a, gx, 196, vl / 12f, String.format(ES, "%.1f", vl), "L/100", fix != null && !t.live ? "Consumo (toca y corrige)" : "Consumo medio");
             gauge(c, b, gx + 222, 196, vs / 140f, String.valueOf(Math.round(vs)), "km/h", "Velocidad media");
             float ex = gx + 348;
             text(c, String.format(ES, "%.2f €", ve), ex, 176, 48, ink(light), bold(), Paint.Align.LEFT);
@@ -769,10 +774,11 @@ final class Nx {
             float w = getWidth() / k; if (x > w - 100 && y < 100) return 1;
             if (list.isEmpty()) return -2;
             float ex = w - 212; if (x > ex - 10 && y > 214 && y < 292) return 2;
+            if (fix != null && !list.get(sel).live && Math.hypot(x - (w - 560), y - 196) < 100) return 3;
             if (y > 400 && x > 40) { int i = first() + (int) ((x - 40) / bw(w)); if (i < list.size()) return 100 + i; }
             return -2;
         }
-        @Override void onTap(int z) { if (z == 1) close.run(); else if (z == 2) fuel.run(); else { sel = z - 100; invalidate(); } }
+        @Override void onTap(int z) { if (z == 1) close.run(); else if (z == 2) fuel.run(); else if (z == 3) fix.run(); else { sel = z - 100; invalidate(); } }
     }
 
     // ───────────────────────── surtidor ─────────────────────────
@@ -782,31 +788,37 @@ final class Nx {
         private int v; private boolean fresh = true; private final String title, sub; private final Price ok; private final Runnable close;
         private final Body body; private final Path bg = new Path(); private final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF();
         private final float[] roll = new float[4];
+        /** Modo consumo: 00,0 L/100 en vez de 0,000 €/L. */
+        boolean cons;
+        private int nd() { return cons ? 3 : 4; }
+        private float val() { return cons ? v / 10f : v / 1000f; }
+        private boolean good() { return cons ? v >= 20 && v <= 300 : v >= 300 && v < 5000; }
+        Pump cons(float l100) { cons = true; v = Math.max(0, Math.min(999, Math.round(l100 * 10))); return this; }
         Pump(Context c, float k, boolean light, String title, String sub, float p, Price ok, Runnable close) {
             super(c, k, light); this.title = title; this.sub = sub; v = Math.max(0, Math.min(9999, Math.round(p * 1000))); this.ok = ok; this.close = close; body = new Body(light);
         }
-        private int digit(int i) { int d = v; for (int j = 3; j > i; j--) d /= 10; return d % 10; }
+        private int digit(int i) { int d = v; for (int j = nd() - 1; j > i; j--) d /= 10; return d % 10; }
         private static final String[] K = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"};
         private float kx(float w) { return w - 400; }
         @Override void paint(Canvas c, float w, float h) {
             sheet(c, body, bg, w, h);
             text(c, title, 48, 92, 42, ink(light), bold(), Paint.Align.LEFT);
             text(c, sub, 48, 126, 23, soft(light), med(), Paint.Align.LEFT);
-            float dt = dt(); boolean busy = false, good = v >= 300 && v < 5000;
+            float dt = dt(); boolean busy = false, good = good();
             float dw = 100, x = 48, y = 176, dh = 156;
-            for (int i = 0; i < 4; i++) {
-                if (i == 1) { text(c, ",", x + 1, y + 124, 90, ink(light), bold(), Paint.Align.LEFT); x += 28; }
+            for (int i = 0; i < nd(); i++) {
+                if (i == (cons ? 2 : 1)) { text(c, ",", x + 1, y + 124, 90, ink(light), bold(), Paint.Align.LEFT); x += 28; }
                 float goal = digit(i); roll[i] = to(roll[i], goal, dt, 0.09f); if (roll[i] != goal) busy = true;
                 g.setShader(new LinearGradient(0, y, 0, y + dh, new int[]{0xFF000000, 0xFF25282C, 0xFF000000}, new float[]{0, 0.5f, 1}, Shader.TileMode.CLAMP)); g.setColor(0xFFFFFFFF);
                 r.set(x, y, x + dw, y + dh); c.drawRoundRect(r, 14, 14, g); g.setShader(null);
                 c.save(); c.clipRect(x, y + 3, x + dw, y + dh - 3);
                 int lo = (int) Math.floor(roll[i]); float fr = roll[i] - lo;
-                for (int d = -1; d <= 1; d++) { int n = lo + d; if (n < 0 || n > 9) continue; float yy = y + 122 + (d - fr) * 140; text(c, String.valueOf(n), x + dw / 2, yy, 124, alpha(i == 3 ? 0xFFFF6A66 : 0xFFFFFFFF, Math.max(0, 1 - Math.abs(d - fr) * 0.8f)), bold(), Paint.Align.CENTER); }
+                for (int d = -1; d <= 1; d++) { int n = lo + d; if (n < 0 || n > 9) continue; float yy = y + 122 + (d - fr) * 140; text(c, String.valueOf(n), x + dw / 2, yy, 124, alpha(i == nd() - 1 ? 0xFFFF6A66 : 0xFFFFFFFF, Math.max(0, 1 - Math.abs(d - fr) * 0.8f)), bold(), Paint.Align.CENTER); }
                 c.restore(); x += dw + 8;
             }
-            text(c, "€/L", 52, y + dh + 44, 32, soft(light), semi(), Paint.Align.LEFT);
+            text(c, cons ? "L/100 km" : "€/L", 52, y + dh + 44, 32, soft(light), semi(), Paint.Align.LEFT);
             pill(c, 48, h - 118, 300, 78, !good ? alpha(RED, 0.35f) : down == 50 ? RED_LO : RED);
-            text(c, "Guardar precio", 198, h - 69, 29, 0xFFFFFFFF, bold(), Paint.Align.CENTER);
+            text(c, cons ? "Guardar" : "Guardar precio", 198, h - 69, 29, 0xFFFFFFFF, bold(), Paint.Align.CENTER);
             pill(c, 362, h - 118, 170, 78, down == 51 ? RED : light ? 0x1F000000 : 0x24FFFFFF);
             text(c, "Ahora no", 447, h - 69, 26, down == 51 ? 0xFFFFFFFF : ink(light), semi(), Paint.Align.CENTER);
             float kx = kx(w), kw = 116, kh = (h - 80) / 4;
@@ -827,8 +839,8 @@ final class Nx {
         }
         @Override void onTap(int z) {
             if (z == 51) close.run();
-            else if (z == 50) { if (v >= 300 && v < 5000) { ok.set(v / 1000f); close.run(); } }
-            else { if ("del".equals(K[z])) { v = v / 10; fresh = false; } else { int d = K[z].charAt(0) - '0'; v = fresh ? d : v % 1000 * 10 + d; fresh = false; } invalidate(); }
+            else if (z == 50) { if (good()) { close.run(); ok.set(val()); } }
+            else { if ("del".equals(K[z])) { v = v / 10; fresh = false; } else { int d = K[z].charAt(0) - '0'; v = fresh ? d : v % (cons ? 100 : 1000) * 10 + d; fresh = false; } invalidate(); }
         }
     }
 

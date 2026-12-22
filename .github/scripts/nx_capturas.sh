@@ -30,6 +30,19 @@ go ajustes:4 4; shot 08-ajustes; adb shell input keyevent 4; sleep 2
 adb shell input tap 848 555; sleep 4; shot 09-apps; adb shell input keyevent 4; sleep 2; adb shell input swipe 740 450 740 450 900; sleep 3; shot 09b-ventana; adb shell input keyevent 4; sleep 2
 go nx-dia 4; go nx-viajes 4; shot 10-viaje-dia; go nx-cerrar 2; go ajustes:1 4; shot 11-ajustes-dia; adb shell input keyevent 4; sleep 2
 go nav-ir:39.9700,-0.0500,Burriana 14; shot 12-ruta; go nav-salir 4; shot 13-tras-ruta
+# coche simulado: el servicio contesta con el consumo a cero y los datos solo están en «Driving data», como en el Golf
+( set -e; cd .github/coche; BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); AJ=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1)/android.jar
+  mkdir -p c; javac -nowarn -source 8 -target 8 -cp $AJ -d c $(find src -name '*.java'); $BT/d8 --lib $AJ --min-api 21 --output . $(find c -name '*.class')
+  $BT/aapt2 link -o x.apk -I $AJ --manifest AndroidManifest.xml; zip -q x.apk classes.dex; $BT/zipalign -f 4 x.apk y.apk
+  keytool -genkeypair -keystore k.jks -storepass prueba -keypass prueba -alias a -keyalg RSA -dname CN=prueba >/dev/null 2>&1
+  $BT/apksigner sign --ks k.jks --ks-pass pass:prueba --out coche.apk y.apk ) > "$OUT/coche.txt" 2>&1
+adb install -r .github/coche/coche.apk >> "$OUT/coche.txt" 2>&1
+adb shell am force-stop $PKG; go nx-dia 8
+adb shell input tap 676 555; sleep 3; shot 16-fin-aviso; adb shell input keyevent 4; sleep 2
+adb shell settings put secure enabled_accessibility_services $PKG/com.stradaos.launcher.V1Read; adb shell settings put secure accessibility_enabled 1; sleep 4
+adb shell input tap 676 555; sleep 2.2; shot 17-fin-leyendo; sleep 8; shot 18-fin-coche
+adb shell input tap 464 196; sleep 3; shot 19-corregir; adb shell input keyevent 4; sleep 2; go nx-cerrar 3; shot 20-principal
+adb shell input swipe 80 25 80 25 1200; sleep 3; shot 21-diagnostico; adb shell input keyevent 4; sleep 2
 adb shell dumpsys gfxinfo $PKG | sed -n 1,30p > "$OUT/fluidez.txt"
 sleep 66; shot 14-reposo; adb shell input tap 500 300; sleep 2; shot 15-despierta
 adb logcat -d | grep -E "FATAL EXCEPTION" -A15 > "$OUT/errores.txt" || true

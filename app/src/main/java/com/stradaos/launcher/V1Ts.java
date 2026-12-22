@@ -117,7 +117,18 @@ final class V1Ts implements ServiceConnection {
 
     private void readOnce() throws Exception {
         IBinder b = binder;
-        if (b == null) return;
+        if (b == null || !b.isBinderAlive()) {   // la app del coche se reinició o no estaba lista: se vuelve a pedir cada 10 s
+            long now = System.currentTimeMillis();
+            if (now - retry > 10000) {
+                retry = now;
+                try { if (bound) ctx.unbindService(this); } catch (Throwable ignored) { }
+                try {
+                    bound = ctx.bindService(new Intent().setComponent(new ComponentName(PKG, "com.ts.can.carinfo.CarInfoService")), this, Context.BIND_AUTO_CREATE);
+                    if (!bound) state = "la app del coche no acepta la conexión";
+                } catch (Throwable e) { bound = false; state = "error: " + e; }
+            }
+            return;
+        }
         Parcel d = Parcel.obtain(), r = Parcel.obtain();
         try {
             d.writeInterfaceToken(DESCRIPTOR);
@@ -126,6 +137,7 @@ final class V1Ts implements ServiceConnection {
             int[] v = r.createIntArray();
             if (v != null) {
                 for (int i = 42; i <= 58 && i < v.length; i++) v[i] = 0;   // el VIN no se guarda
+                for (int i = 0; i < v.length && i < alive.length; i++) if (v[i] != 0 && v[i] != 65535) alive[i] = true;
                 base = v;
                 at = System.currentTimeMillis();
                 state = "leyendo (" + v.length + " datos)";
@@ -133,12 +145,20 @@ final class V1Ts implements ServiceConnection {
         } finally { d.recycle(); r.recycle(); }
     }
 
+    private long retry = System.currentTimeMillis();
+    /** Casillas que alguna vez han traído algo: un 0 en las demás no significa «apagado», significa que el coche no las llena. */
+    final boolean[] alive = new boolean[128];
+    boolean has(int i) { return fresh() && i < alive.length && alive[i]; }
+
     boolean fresh() { return base != null && System.currentTimeMillis() - at < 5000; }
 
     /** Consumo medio en L/100 km (índice 11, AveOil), con la escala adivinada (×1, ×10 o ×100), o NaN. */
     float aveL100() {
         int v = get(11);
-        if (v == Integer.MIN_VALUE || v <= 0) return Float.NaN;
+        if (v == Integer.MIN_VALUE || v <= 0) {   // no llega por el servicio: lo último leído en «Driving data» en este viaje
+            V1Read.Data d = V1Read.last;
+            return d != null && d.l100 > 0 && System.currentTimeMillis() - d.at < 600000 ? d.l100 : Float.NaN;
+        }
         float l = v < 30 ? v : v < 400 ? v / 10f : v < 4000 ? v / 100f : Float.NaN;
         return l >= 2 && l <= 30 ? l : Float.NaN;
     }
@@ -146,7 +166,9 @@ final class V1Ts implements ServiceConnection {
     /** Autonomía en km (índice 13, EndurOil), o -1. */
     int rangeKm() {
         int v = get(13);
-        return v > 0 && v < 2000 ? v : -1;
+        if (v > 0 && v < 2000) return v;
+        V1Read.Data d = V1Read.last;
+        return d != null && d.range > 0 && System.currentTimeMillis() - d.at < 600000 ? d.range : -1;
     }
 
     int get(int i) { int[] v = base; return fresh() && v != null && i < v.length ? v[i] : Integer.MIN_VALUE; }
