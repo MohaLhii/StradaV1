@@ -7902,11 +7902,15 @@ public class Main extends Activity {
         final Nx.Console c = nxConsole; final Nx.Dial d = nxDial; final Nx.Clock k = nxClock;
         final View st = nxStrip, pl = nxPlayer, hu = v1Hud, pi = crPill;
         final float px = pi != null ? pi.getTranslationX() : 0, sx = st.getTranslationX();
-        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0, 2.6f);
-        a.setDuration(2600);
+        // avanza como mucho 40 ms por cuadro: si la pantalla se atasca cargando el mapa, la animación espera en vez de saltar
+        final android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0, 1);
+        a.setDuration(1000);
+        a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
         a.setInterpolator(new android.view.animation.LinearInterpolator());
-        a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(android.animation.ValueAnimator x) {
-            float t = (Float) x.getAnimatedValue();
+        a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() { float t; long was; public void onAnimationUpdate(android.animation.ValueAnimator x) {
+            long now = SystemClock.uptimeMillis();
+            if (was > 0) t += Math.min(0.04f, (now - was) / 1000f);
+            was = now;
             float up = 1 - Nx.ease(t / 0.6f), side = 1 - Nx.ease((t - 1.1f) / 0.6f), top = 1 - Nx.ease((t - 0.8f) / 0.6f);
             c.setTranslationY(240 * s * up); d.setTranslationY(250 * s * up);
             c.setIntro(Math.max(0, Math.min(1, (t - 0.45f) / 1.35f)));
@@ -7915,7 +7919,7 @@ public class Main extends Activity {
                 k.setTranslationY(-150 * s * top); if (hu != null) hu.setTranslationY(-80 * s * top); if (pi != null) pi.setTranslationY(-80 * s * top);
                 st.setTranslationX(sx + 90 * s * side); if (pl != null) pl.setTranslationX(470 * s * side);
             }
-            if (t >= 2.6f) { d.setSweep(-1); c.setIntro(1); }
+            if (t >= 2.6f || c != nxConsole) { d.setSweep(-1); c.setIntro(1); a.cancel(); }
         } });
         a.start();
     }

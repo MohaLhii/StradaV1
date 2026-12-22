@@ -17,7 +17,7 @@ pos -0.0400 39.9860
 go saltar 12; go idioma:es 5; go unidad:kmh 3; go mapa-archivo:/sdcard/Download/spain.map 10; go nx-dia 3
 # arranque en frío: animación grabada
 adb shell am force-stop $PKG
-adb shell screenrecord --time-limit 9 --bit-rate 8000000 /sdcard/arranque.mp4 & sleep 1.5
+adb shell screenrecord --time-limit 12 --bit-rate 8000000 /sdcard/arranque.mp4 & sleep 1.5
 adb shell am start -n $ACT >/dev/null; wait; adb pull /sdcard/arranque.mp4 "$OUT/arranque.mp4" >/dev/null
 pos -0.0400 39.9860; sleep 4; shot 01-dia
 go musica-demo 5; shot 02-dia-musica
