@@ -1652,6 +1652,7 @@ public class Main extends Activity {
             }
             updatePlayIcon();
             updateStatusIcons();
+            v1CarTick();
             if (++themeTick % 30 == 0) {
                 int was = themeKey();
                 applyTheme();
@@ -8069,6 +8070,8 @@ public class Main extends Activity {
 
     private void v1TripStep(float m) {
         long now = System.currentTimeMillis();
+        // StradaV1: el viaje anterior se quedó abierto (se apagó el coche antes de los 3 min): se cierra y se enseña ahora
+        if (prefs.getLong("v1_trip_t0", 0) > 0 && now - prefs.getLong("v1_trip_last", now) > V1_TRIP_END_MS) v1EndTrip();
         android.content.SharedPreferences.Editor e = prefs.edit();
         if (prefs.getLong("v1_trip_t0", 0) == 0) e.putLong("v1_trip_t0", now).putFloat("v1_trip_m", 0);
         e.putFloat("v1_trip_m", prefs.getFloat("v1_trip_m", 0) + m).putLong("v1_trip_last", now).apply();
@@ -8081,6 +8084,36 @@ public class Main extends Activity {
         if (t0 > 0 && System.currentTimeMillis() - last > V1_TRIP_END_MS) v1EndTrip();
         h.postDelayed(this, 30000);
     }};
+
+    /**
+     * StradaV1 (cada 2 s, pantallas TS): luces de posición → tema oscuro / claro al momento;
+     * contacto quitado (ACC) → resumen del viaje; contacto puesto → comprobar si se ha repostado.
+     */
+    private Boolean v1LastNight;
+    private int v1LastAcc = -1;
+    private void v1CarTick() {
+        if (v1ts == null || !v1ts.fresh()) return;
+        if (themeUses("system")) {
+            boolean n = systemNight();
+            if (v1LastNight == null || n != v1LastNight) {
+                boolean first = v1LastNight == null;
+                v1LastNight = n;
+                if (!first) {
+                    int was = themeKey();
+                    themeForce = true;
+                    applyTheme();
+                    if (was != themeKey()) { applyAccent(); rebuild(); }
+                }
+            }
+        }
+        int acc = v1ts.get(72);
+        if (acc != Integer.MIN_VALUE) {
+            int a = acc > 0 ? 1 : 0;
+            if (v1LastAcc == 1 && a == 0 && prefs.getLong("v1_trip_t0", 0) > 0) v1EndTrip();
+            if (v1LastAcc == 0 && a == 1) { h.removeCallbacks(v1RefuelCheck); h.postDelayed(v1RefuelCheck, 3000); }
+            v1LastAcc = a;
+        }
+    }
 
     /** StradaV1: repostaje: si la autonomía del coche sube de golpe (60 km o más), pide el precio del litro. */
     private final Runnable v1RefuelCheck = new Runnable() { public void run() {
@@ -8359,7 +8392,7 @@ public class Main extends Activity {
         tv.setText("Conectando con MainApp_9…");
         final android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.addView(tv);
-        final int[] key = {11, 12, 13, 14, 39, 40, 41, 67, 76, 2, 3, 4, 15, 24, 68};
+        final int[] key = {11, 12, 13, 14, 39, 40, 41, 67, 59, 25, 72, 76, 2, 3, 4, 15, 68};
         final Runnable[] tick = new Runnable[1];
         tick[0] = new Runnable() { public void run() {
             StringBuilder sb = new StringBuilder();
@@ -8686,13 +8719,25 @@ public class Main extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.setClipChildren(false);
         float b = vertical ? 48 : 44;
-        int[] ic = {Faro.I_PLUS, Faro.I_MINUS, Faro.I_LOCATE, 0};
-        String[] nm = {"Acercar", "Alejar", "Centrar", "Ir a casa"};
-        for (int i = 0; i < 4; i++) {
+        int[] ic = {Faro.I_PLUS, Faro.I_MINUS, Faro.I_LOCATE, 0, 0};
+        String[] nm = {"Acercar", "Alejar", "Centrar", "Ir a casa", "Día y noche"};
+        int nb = V1_LOCKED ? 5 : 4;
+        for (int i = 0; i < nb; i++) {
             final int k = i;
             Cristal.Glass g = crGlass(b / 2);
             View v;
-            if (i == 3) {   // StradaV1: «Ir a casa» debajo de centrar
+            if (i == 4) {   // StradaV1: día / noche / automático con las luces de posición
+                String o = prefs.getString("v1_daynight", "auto");
+                v = new V1Icon(this, "day".equals(o) ? "sun" : "night".equals(o) ? "moon" : "daynight", Cristal.text(LIGHT));
+                g.setOnClickListener(new View.OnClickListener() { public void onClick(View x) {
+                    String cur = prefs.getString("v1_daynight", "auto");
+                    String nx = "auto".equals(cur) ? "day" : "day".equals(cur) ? "night" : "auto";
+                    prefs.edit().putString("v1_daynight", nx).apply();
+                    toast("auto".equals(nx) ? "Automático: oscuro con las luces de posición" : "day".equals(nx) ? "Siempre claro" : "Siempre oscuro");
+                    themeForce = true;
+                    applyTheme(); applyAccent(); rebuild();
+                }});
+            } else if (i == 3) {   // StradaV1: «Ir a casa» debajo de centrar
                 v = new V1Icon(this, "nav_home", Cristal.text(LIGHT));
                 g.setOnClickListener(new View.OnClickListener() { public void onClick(View x) { navigateSavedSlot("nav_home", "Casa"); } });
                 g.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View x) { toast("Cambia tu casa en Navegar → Casa (mantener pulsado)"); openNavSearch(); return true; } });
@@ -8701,7 +8746,7 @@ public class Main extends Activity {
                 fi.setStroke(2.2f);
                 v = fi;
             }
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) ((i == 3 ? 24 : 21) * s), (int) ((i == 3 ? 24 : 21) * s));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) ((i >= 3 ? 24 : 21) * s), (int) ((i >= 3 ? 24 : 21) * s));
             lp.gravity = Gravity.CENTER;
             g.addView(v, lp);
             g.setContentDescription(I18n.t(nm[i]));
@@ -8711,7 +8756,7 @@ public class Main extends Activity {
             }});
             place(box, g, 0, i * (b + 10), b, b);
         }
-        place(board, box, 0, crCtlY - b - 10, b, 4 * b + 30);
+        place(board, box, 0, crCtlY - b - 10, b, nb * b + (nb - 1) * 10);
         if (liveMap == null) box.setVisibility(View.GONE);
         crCtl = box;
     }
@@ -16121,6 +16166,10 @@ public class Main extends Activity {
 
     /** Modo «Sistema»: sigue el modo oscuro de la pantalla (algunas lo activan al encender las luces del carro). */
     private boolean systemNight() {
+        String o = prefs.getString("v1_daynight", "auto");   // StradaV1: botón día / noche
+        if ("day".equals(o)) return false;
+        if ("night".equals(o)) return true;
+        if (v1ts != null && v1ts.fresh()) { int w = v1ts.get(59); if (w != Integer.MIN_VALUE) return w > 0; }   // TS: luces de posición
         int l = fytLights();   // FYT: las luces del carro (car_mode); las demás pantallas, el modo oscuro de Android
         if (l >= 0) return l == 1;
         try {

@@ -16,7 +16,7 @@ final class V1Icon extends View {
         return "nav".equals(fn) || "carplay".equals(fn) || "aa".equals(fn) || "obd".equals(fn) || "carset".equals(fn)
             || "nav_home".equals(fn) || "nav_work".equals(fn) || "apps".equals(fn) || "settings".equals(fn)
             || "music".equals(fn) || "phone".equals(fn) || "bt".equals(fn) || "cam".equals(fn) || "radio".equals(fn)
-            || fn.startsWith("m_");
+            || fn.startsWith("m_") || "sun".equals(fn) || "moon".equals(fn) || "daynight".equals(fn);
     }
 
     private String fn;
@@ -91,6 +91,32 @@ final class V1Icon extends View {
             case "apps": {   // cuadrícula de 3 × 3
                 p.setStyle(Paint.Style.FILL);
                 for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) c.drawCircle(6 + i * 6, 6 + j * 6, 1.9f, p);
+                break;
+            }
+            case "sun": {
+                p.setStyle(Paint.Style.STROKE);
+                c.drawCircle(12, 12, 4.2f, p);
+                for (int k = 0; k < 8; k++) {
+                    double a = k * Math.PI / 4;
+                    c.drawLine((float) (12 + 7 * Math.cos(a)), (float) (12 + 7 * Math.sin(a)), (float) (12 + 9.6 * Math.cos(a)), (float) (12 + 9.6 * Math.sin(a)), p);
+                }
+                break;
+            }
+            case "moon": {
+                p.setStyle(Paint.Style.FILL);
+                path.addCircle(12, 12, 8.5f, Path.Direction.CW);
+                Path cut = new Path();
+                cut.addCircle(16.5f, 8.5f, 7.2f, Path.Direction.CW);
+                path.op(cut, Path.Op.DIFFERENCE);
+                c.drawPath(path, p);
+                break;
+            }
+            case "daynight": {   // automático: medio sol, media luna
+                p.setStyle(Paint.Style.STROKE);
+                c.drawCircle(12, 12, 8.5f, p);
+                p.setStyle(Paint.Style.FILL);
+                r.set(3.5f, 3.5f, 20.5f, 20.5f);
+                c.drawArc(r, 90, 180, true, p);
                 break;
             }
             case "m_play": {
