@@ -1028,6 +1028,7 @@ public class Main extends Activity {
                 else if ("nx-arranque".equals(v)) nxMosaic(null, new Runnable() { public void run() { } });
                 else if (v.startsWith("nx-donde")) { nxWhereOpen(false); final String q = v.length() > 9 ? v.substring(9).replace('_', ' ') : null; if (q != null) h.postDelayed(new Runnable() { public void run() { if (q.startsWith("/")) nxTalk(q); else nxFind(q); } }, 900); }
                 else if ("nx-aparcar".equals(v)) { prefs.edit().putLong("v1_trip_t0", System.currentTimeMillis() - 1500000).putLong("v1_trip_last", System.currentTimeMillis() - 50000).putFloat("v1_trip_m", 19400).putString("v1_trip_a", "Alcora").apply(); }
+                else if ("nx-caratula".equals(v)) { nxTestArt = !nxTestArt; if (nxPlayer != null) nxPlayer.invalidate(); }
                 else if ("nx-casa".equals(v)) { prefs.edit().remove("nav_home").apply(); navigateSavedSlot("nav_home", "Casa"); }
                 else if ("nx-paquetes".equals(v)) { nxPackGo(V1Voz.has(Main.this) ? 1 : 0); }
                 else if (v.startsWith("nx-voz:")) { V1Voz.speak(Main.this, v.substring(7).replace('_', ' ')); }
@@ -7821,13 +7822,13 @@ public class Main extends Activity {
         public boolean has() { return nxUsb() || curTitle != null; }
         public String title() { return nxUsb() ? v1music.title : curTitle; }
         public String artist() { return nxUsb() ? v1music.artist : curArtist != null ? curArtist : curSource; }
-        public Bitmap cover() { return nxUsb() ? v1music.cover : curArt != null ? curArt : nxCarPlayArt(onlineCover()); }
+        public Bitmap cover() { if (nxTestArt) return nxCarPlayArt(null); return nxUsb() ? v1music.cover : curArt != null ? curArt : nxCarPlayArt(onlineCover()); }
         public boolean playing() { return nxUsb() ? v1music.playing : playingState != null ? playingState : ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive(); }
         public float progress() { return nxUsb() ? v1music.progress() : durMs > 0 && posKnown ? currentPos() / (float) durMs : 0; }
         public long pos() { return nxUsb() ? (long) (v1music.progress() * dur()) : posKnown ? currentPos() : 0; }
         public long dur() { return nxUsb() ? v1music.durMs() : durMs > 0 && posKnown ? durMs : 0; }
     };
-    private V1Zlink v1zlink;
+    private V1Zlink v1zlink; private boolean nxTestArt;
     /** Lo que suena por CarPlay sin imagen lleva una carátula propia: un móvil con ondas y el rótulo «CarPlay». */
     private Bitmap nxCarPlayArt(Bitmap b) {
         if (b != null || v1zlink == null) return b;
@@ -19571,8 +19572,7 @@ public class Main extends Activity {
                 v1Migrating = false; if (isFinishing()) return;
                 if (json != null) {
                     String err = Backup.apply(Main.this, json); prefs.edit().putBoolean("v1_mig", true).apply();
-                    if (err == null) { reloadAll(); toast("He recuperado tus datos (copia del " + I18n.sdf("d MMM, HH:mm").format(new Date(at)) + ")"); android.util.Log.i("LHTrack", "copia recuperada"); }
-                    if (v1OldHere()) h.postDelayed(new Runnable() { public void run() { v1DropOld(); } }, 3000);
+                    if (err == null) { toast("He recuperado tus datos (copia del " + I18n.sdf("d MMM, HH:mm").format(new Date(at)) + ")"); android.util.Log.i("LHTrack", "copia recuperada"); recreate(); }   // se vuelve a abrir con todo puesto (y sin el asistente); luego ofrece quitar la anterior
                 } else if (v1OldHere()) new TB(Main.this, dlg()).setTitle("¿Te traigo tus datos?")
                     .setMessage("Aún tienes la app anterior. Ábrela y ve a Ajustes → Sistema → Guardar una copia. Al volver aquí, LH's Track recupera sola tu casa, tus viajes y tus ajustes.")
                     .setPositiveButton("Abrir la anterior", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { launchPkg(V1_OLD); } })

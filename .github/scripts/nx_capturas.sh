@@ -10,8 +10,8 @@ go() { adb shell am start -n $ACT --es prueba "$1" >/dev/null; sleep "${2:-5}"; 
 pos() { for k in 1 2 3; do adb emu geo fix "$1" "$2" >/dev/null 2>&1; sleep 1; done; }
 # la app anterior guarda una copia y la nueva, recién instalada, recupera casa y viajes sola
 if [ -f anterior/LHs-Track-simulador.apk ]; then
-  VIEJA=com.stradaos.launcher.debug; adb install -r -g anterior/LHs-Track-simulador.apk; for x in saltar nx-viajes copia-guardar; do adb shell am start -n $VIEJA/com.stradaos.launcher.Main --es prueba $x >/dev/null; sleep 9; done
-  adb shell 'ls -la /sdcard/StradaOS /sdcard/Download/StradaOS /sdcard/StradaOS-backup*' > "$OUT/copia.txt" 2>&1
+  VIEJA=com.stradaos.launcher.debug; adb install -r -g anterior/LHs-Track-simulador.apk; for x in saltar nx-viajes copia-prueba; do adb shell am start -n $VIEJA/com.stradaos.launcher.Main --es prueba $x >/dev/null; sleep 9; done
+  adb shell 'find /sdcard -name "StradaOS-backup*"' > "$OUT/copia.txt" 2>&1
   adb install -r -g "$APK"; adb shell am start -n $ACT >/dev/null; sleep 9; shot 00-datos-recuperados; sleep 5; shot 00b-quitar-anterior; adb logcat -d | grep LHTrack | tail -5 >> "$OUT/copia.txt"; adb uninstall $VIEJA; adb shell am force-stop $PKG
 fi
 adb install -r -g "$APK"
@@ -43,7 +43,7 @@ go nav-ir:39.9700,-0.0500,Burriana 14; shot 12-ruta; go nav-salir 4; shot 13-tra
   keytool -genkeypair -keystore k.jks -storepass prueba -keypass prueba -alias a -keyalg RSA -dname CN=prueba >/dev/null 2>&1
   $BT/apksigner sign --ks k.jks --ks-pass pass:prueba --out coche.apk y.apk ) > "$OUT/coche.txt" 2>&1
 adb install -r .github/coche/coche.apk >> "$OUT/coche.txt" 2>&1
-adb shell am force-stop $PKG; go nx-dia 14; shot 15b-suena
+adb shell am force-stop $PKG; go nx-dia 14; shot 15b-suena; go nx-caratula 3; shot 15a-caratula; go nx-caratula 1
 adb shell screenrecord --time-limit 5 --bit-rate 8000000 /sdcard/noche.mp4 & sleep 1; go nx-noche 1; wait; adb pull /sdcard/noche.mp4 "$OUT/noche.mp4" >/dev/null; shot 15c-suena-noche; go nx-dia 4
 adb shell input tap 739 555; sleep 3; shot 16-fin-aviso; adb shell input tap 639 420; sleep 9; shot 16b-activar; adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
 adb shell settings put secure enabled_accessibility_services $PKG/com.stradaos.launcher.V1Read; adb shell settings put secure accessibility_enabled 1; sleep 4
