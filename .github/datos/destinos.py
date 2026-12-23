@@ -41,6 +41,15 @@ def title(t):
     return ''.join(out)
 def tidy(t): return title(t) if t.isupper() else re.sub(r'\s+', ' ', t).strip()
 CAT = dict(x.split(':') for x in """restaurant:Restaurante;bar:Bar;tapas_bar:Bar de tapas;hotel:Hotel;grocery_store:Supermercado;supermarket:Supermercado;hair_salon:Peluquería;automotive_repair:Taller;shopping:Tienda;beauty_salon:Estética;clothing_store:Ropa;real_estate_agent:Inmobiliaria;attorney_or_law_firm:Abogados;holiday_rental_home:Casa rural;pharmacy:Farmacia;dental_clinic:Dentista;furniture_store:Muebles;coffee_shop:Cafetería;cafe:Cafetería;spanish_restaurant:Restaurante;gas_station:Gasolinera;bakery:Panadería;historic_site:Monumento;gym:Gimnasio;insurance_agency:Seguros;physical_therapy:Fisioterapia;school:Colegio;bank_or_credit_union:Banco;atm:Cajero;electrician:Electricista;shoe_store:Zapatería;travel_service:Viajes;building_supply_store:Materiales de construcción;auto_dealer:Concesionario;beach:Playa;pub:Pub;pizza_restaurant:Pizzería;hardware_store:Ferretería;barber:Barbería;lodging:Alojamiento;park:Parque;hiking_trail:Ruta;butcher_shop:Carnicería;hospital:Hospital;clinic:Clínica;health_care:Salud;doctor:Médico;parking:Aparcamiento;car_wash:Lavado de coches;ev_charging_station:Punto de recarga;tire_shop:Neumáticos;auto_parts_store:Recambios;church:Iglesia;mosque:Mezquita;place_of_worship:Templo;museum:Museo;library:Biblioteca;airport:Aeropuerto;train_station:Estación de tren;bus_station:Estación de autobuses;shopping_mall:Centro comercial;department_store:Grandes almacenes;electronics_store:Electrónica;mobile_phone_store:Telefonía;computer_store:Informática;pet_store:Mascotas;veterinarian:Veterinario;fast_food_restaurant:Comida rápida;burger_restaurant:Hamburguesería;ice_cream_shop:Heladería;police_station:Policía;government_office:Oficina pública;town_hall:Ayuntamiento;post_office:Correos;university:Universidad;sports_club:Club deportivo;stadium:Estadio;cinema:Cine;campground:Camping;flowers_and_gifts_store:Floristería;jewelry_store:Joyería;bookstore:Librería;manufacturer:Fábrica;corporate_or_business_office:Empresa;professional_service:Empresa;building_or_construction_service:Construcción;contractor:Construcción;driving_school:Autoescuela;funeral_service:Funeraria;motorcycle_repair:Taller de motos;swimming_pool:Piscina;arabic_restaurant:Restaurante;chinese_restaurant:Restaurante chino;kebab_shop:Kebab;winery:Bodega;farm:Finca;preschool:Guardería;optometrist:Óptica;eyewear_and_optician:Óptica""".split(';'))
+SYN = {}
+for g in 'castello castellon;borriana burriana;mayor major;san sant;iglesia esglesia;playa platja;puerto port;grao grau;almassora almazora;alacant alicante;elx elche;xativa jativa;sagunt sagunto;benicassim benicasim;uixo uxo;ajuntament ayuntamiento;mercado mercat;estacion estacio;jardin jardi;instituto institut;colegio escola escuela;hospital hospitalet;girona gerona;lleida lerida;donostia sebastian;gasteiz vitoria;bilbo bilbao;moro moro;nuevo nou;nueva nova;rey rei;pais pais;valencia valencia;corunya coruna'.split(';'):
+    for w in g.split(): SYN.setdefault(w, set()).update(x for x in g.split() if x != w)
+def doc(n, l):
+    t = norm(n) + ' ' + norm(l); w = t.split(); e = set()
+    for x in w: e |= SYN.get(x, set())
+    if 'vila real' in t: e.add('villarreal')
+    if 'villarreal' in t: e.update(('vila', 'real'))
+    e.discard('hospitalet'); return t + ''.join(' ' + x for x in e if x not in w)
 import os
 if os.path.exists(OUT): os.remove(OUT)
 q = sqlite3.connect(OUT); q.executescript("""PRAGMA page_size=4096; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA cache_size=-800000;
@@ -100,10 +109,10 @@ def gd():
     for i, r in enumerate(rows, 1): yield (i, r[1], r[2], ' '.join(fon(w) for w in core(norm(r[2]))), r[3], r[4], r[5], r[6], r[7], r[8], r[0])
 q.executemany("INSERT INTO d VALUES(?,?,?,?,?,?,?,?,?,?,?)", gd())
 q.executemany("INSERT INTO num VALUES(?,?)", ((i, r[9]) for i, r in enumerate(rows, 1) if r[9]))
-q.executemany("INSERT INTO f(docid,t) VALUES(?,?)", ((i, norm(r[2]) + ' ' + norm(inv.get(r[4], ''))) for i, r in enumerate(rows, 1)))
+q.executemany("INSERT INTO f(docid,t) VALUES(?,?)", ((i, doc(r[2], inv.get(r[4], ''))) for i, r in enumerate(rows, 1)))
 q.executemany("INSERT INTO loc VALUES(?,?)", ((v, k) for k, v in locs.items())); q.executemany("INSERT INTO cat VALUES(?,?)", ((v, k) for k, v in cats.items()))
-q.execute("CREATE INDEX dc ON d(cell)"); q.execute("INSERT INTO f(f) VALUES('optimize')")
-q.executemany("INSERT INTO info VALUES(?,?)", [('fecha', REL[:10]), ('lugares', str(sum(r[1] == 0 for r in rows))), ('calles', str(ns)), ('formato', '1')])
+q.execute("CREATE INDEX dc ON d(cell)"); q.execute("CREATE INDEX dt ON d(k) WHERE k=2"); q.execute("INSERT INTO f(f) VALUES('optimize')")
+q.executemany("INSERT INTO info VALUES(?,?)", [('fecha', REL[:10]), ('lugares', str(sum(r[1] == 0 for r in rows))), ('calles', str(ns)), ('formato', '2')])
 q.commit(); lap('base'); q.execute('VACUUM'); q.close(); print('MB', os.path.getsize(OUT) >> 20)
 q = sqlite3.connect(OUT)
 for t in ('d', 'num', 'f_segments'): print(t, q.execute(f"SELECT count(*) FROM {t}").fetchone())
