@@ -70,7 +70,7 @@ final class V1Dest {
         NUM.put("cien", 100); NUM.put("ciento", 100); NUM.put("doscientos", 200); NUM.put("trescientos", 300);
     }
     static Query parse(String raw) {
-        Query q = new Query(); String t = norm(raw); boolean cut = true;
+        Query q = new Query(); String t = norm(raw).replaceAll("\\bvilla (r?real)\\b", "villarreal").replaceAll("\\bvilla (franca|fames|nueva|vieja|lonso)", "villa$1"); boolean cut = true;   // el dictado parte los nombres
         while (cut) { cut = false; for (String l : LEAD) if (t.startsWith(l + " ") && t.length() > l.length() + 2) { t = t.substring(l.length() + 1); cut = true; break; } }
         q.text = t;
         String[] w = t.split(" "); List<String> k = new ArrayList<String>();
@@ -139,7 +139,7 @@ final class V1Dest {
         ArrayList<Hit> out = new ArrayList<Hit>(); SQLiteDatabase q = open(ctx); if (q == null) return out;
         Query z = parse(raw); if (z.words.isEmpty()) return out;
         boolean here = !Double.isNaN(lat) && !Double.isNaN(lon);
-        HashMap<Long, Hit> all = new HashMap<Long, Hit>();
+        HashMap<Long, Hit> all = new HashMap<Long, Hit>(); long t0 = System.currentTimeMillis();
         String kind = z.street ? null : KINDS.get(z.words.get(0));
         try {
             if (kind != null && here) {
@@ -149,7 +149,8 @@ final class V1Dest {
                 else { Query y = new Query(); y.words = rest; y.text = z.text; words(q, y, lat, lon, here, all); for (Hit h : all.values()) h.score += h.cat != null && h.cat.startsWith(kind) ? 14 : -10; }
             }
             if (all.size() < 6) words(q, z, lat, lon, here, all);
-            if (all.isEmpty() && here) sounds(q, z, lat, lon, all);   // lo ha oído mal: por cómo suena
+            double bs = 0; boolean by = false; for (Hit h : all.values()) { bs = Math.max(bs, h.score); by |= h.km < 120; }
+            if (here && (all.isEmpty() || !by && bs < 72)) sounds(q, z, lat, lon, all);   // lo ha oído mal: por cómo suena
         } catch (Throwable e) { if (all.isEmpty()) android.util.Log.w("LHTrack", "destinos: " + e); }
         out.addAll(all.values());
         Collections.sort(out, new Comparator<Hit>() { public int compare(Hit a, Hit b) { return Double.compare(b.score, a.score); } });
@@ -161,6 +162,7 @@ final class V1Dest {
             if (!dup) r.add(h);
         }
         if (z.num > 0) for (Hit h : r) if (h.k == 1) number(q, h, z.num);
+        android.util.Log.i("LHTrack", "destinos: " + raw + " → " + r.size() + " en " + (System.currentTimeMillis() - t0) + " ms");
         return r;
     }
 
@@ -178,10 +180,10 @@ final class V1Dest {
             Cursor c = q.rawQuery("SELECT " + COLS + " FROM f" + FROM + "WHERE f MATCH ?" + lim + (go == 0 ? " AND d.x BETWEEN " + Math.round((lon - 0.6) * 1e5) + " AND " + Math.round((lon + 0.6) * 1e5) + " LIMIT 6000" : " LIMIT 3000"), new String[]{m.toString().trim()});
             try { while (c.moveToNext()) {
                 if (all.containsKey(c.getLong(0))) continue;
-                Hit h = read(c, lat, lon); String nn = norm(h.name), nl = h.loc != null ? norm(h.loc) : "", bare = strip(nn); int in = 0; for (String w : z.words) if (has(nn, w)) in++;
+                Hit h = read(c, lat, lon); String nn = norm(h.name), nl = h.loc != null ? norm(h.loc) : "", bare = strip(nn); int in = 0, at = 0; StringBuilder said = new StringBuilder(); for (String w : z.words) if (has(nn, w)) { in++; said.append(said.length() > 0 ? " " : "").append(w); } else if (has(nl, w)) at++;
                 if (in == 0) continue;   // solo coincide el pueblo
                 h.score = 60 + 25.0 * in / z.words.size() + (same(bare, full) ? 18 : bare.startsWith(full) ? 9 : 0) - Math.min(12, Math.max(0, bare.length() - full.length()) * 0.35);
-                if (in < z.words.size() && nl.length() > 0) h.score += 18;   // dijo también el pueblo
+                if (in < z.words.size() && nl.length() > 0) h.score += in + at == z.words.size() ? 18 + 25.0 * at / z.words.size() * 0.6 + (same(bare, said.toString()) ? 18 : 0) - (has(nn, z.words.get(0)) ? 0 : 12) : 12;   // dijo también el pueblo
                 rank(h, z, here); all.put(h.id, h); if (h.km < 60) near++;
             } } finally { c.close(); }
         }

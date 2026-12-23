@@ -51,16 +51,23 @@ go ajustes:4 4; shot 27-ajustes; adb shell input keyevent 4; sleep 2
 go nx-diseno:salpicadero 5; shot 28-salpicadero; go nx-diseno:azulejo 4
 adb shell dumpsys gfxinfo $PKG | sed -n 1,30p > "$OUT/fluidez.txt"
 sleep 66; shot 14-reposo; adb shell input tap 500 300; sleep 2; shot 15-despierta
+curl -s --retry 5 -A lhs-track-check https://overpass-api.de/api/interpreter --data-urlencode 'data=[out:json][timeout:60];way[highway][ref="CV-16"](39.4,-0.6,40.2,0.2);out tags geom;' -o cv16.json || true
 # voz, dictado y destinos: los paquetes copiados a Download, como si vinieran en un USB
 adb shell am force-stop $PKG; go nx-dia 10; go nx-donde 4; shot 30-donde-sin
-for z in voz destinos; do adb push LHs-Track-$z.zip /sdcard/Download/ | tail -1; go nx-paquetes 8; [ $z = voz ] && shot 31-instalando; for i in $(seq 1 40); do adb shell ls /sdcard/Download/StradaOS/.$z-nuevo >/dev/null 2>&1 || break; sleep 4; done; adb shell rm -f /sdcard/Download/LHs-Track-$z.zip; sleep 4; done
+for z in voz destinos; do adb push LHs-Track-$z.zip /sdcard/Download/ | tail -1; go nx-paquetes 8; [ $z = voz ] && shot 31-instalando; for i in $(seq 1 40); do adb shell ls /sdcard/Download/StradaOS/.$z-nuevo /sdcard/Download/StradaOS/LHs-Track-$z.zip.part 2>/dev/null | grep -q . || break; sleep 4; done; adb shell rm -f /sdcard/Download/LHs-Track-$z.zip; sleep 4; done
 adb shell ls -la /sdcard/Download/StradaOS /sdcard/Download/StradaOS/voz/* > "$OUT/paquetes.txt" 2>&1
 go nx-cerrar 2; go nx-donde:mercadona 9; shot 32-mercadona
 go nx-cerrar 2; go nx-donde:gasolinera 7; shot 33-gasolinera
 adb push .github/coche/dictado.wav /sdcard/dictado.wav; go nx-cerrar 2; go nx-donde:/sdcard/dictado.wav 2; shot 34-oyendo; sleep 14; shot 35-dictado
 adb shell input tap 600 125; sleep 14; shot 36-ruta; go nx-noche 5; shot 37-ruta-noche; go nx-voz:En_quinientos_metros,_toma_la_salida_hacia_la_CV-16 12
 go nav-ir:40.0050,-0.0610,Autovia 14; shot 38-otra-ruta; go nx-diseno:salpicadero 6; shot 39-salpicadero-ruta; go nx-diseno:azulejo 4; go nav-salir 4
-pos -0.0790 39.9720; sleep 6; adb shell input tap 985 180; sleep 5; shot 40-autovia-noche; go nx-dia 5; shot 41-autovia-dia; go ajustes:4 5; adb shell input swipe 700 540 700 200 400; sleep 3; adb shell input swipe 700 540 700 200 400; sleep 3; shot 42-ajustes-voz
+adb shell input tap 985 180; pos -0.0363790 39.9568184; sleep 8; shot 40-autovia-noche; go nx-dia 5; shot 41-autovia-dia
+P=$(python3 - <<'P'
+import json
+d=json.load(open('cv16.json'))['elements']; m=[e for e in d if e['tags'].get('oneway')=='yes']; m.sort(key=lambda e:-len(e['geometry'])); g=m[0]['geometry']; g=g[len(g)//2]; print(g['lon'],g['lat'])
+P
+) && { echo "CV-16 $P"; pos $P; sleep 9; shot 43-cv16; adb shell input tap 985 180; adb shell input tap 985 180; sleep 6; shot 44-cv16-lejos; }
+ go ajustes:4 5; adb shell input swipe 700 540 700 200 400; sleep 3; adb shell input swipe 700 540 700 200 400; sleep 3; shot 42-ajustes-voz
 adb logcat -d | grep -E "LHTrack|destinos" | tail -40 > "$OUT/voz.txt"
 adb logcat -d | grep -E "FATAL EXCEPTION" -A15 > "$OUT/errores.txt" || true
 adb logcat -d | grep -iE "StradaOS|Guard" | tail -60 > "$OUT/registro.txt" || true

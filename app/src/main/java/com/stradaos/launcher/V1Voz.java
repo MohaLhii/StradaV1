@@ -68,7 +68,7 @@ final class V1Voz {
         GenerationConfig g = new GenerationConfig(); g.setSid(voice(c)); g.setSpeed(1.05f); g.setNumSteps(5); HashMap<String, String> x = new HashMap<String, String>(); x.put("lang", "es"); g.setExtra(x);
         long t0 = SystemClock.elapsedRealtime(); OfflineTts e = engine(c); long t1 = SystemClock.elapsedRealtime();
         GeneratedAudio a = e.generateWithConfig(say(text), g); float[] f = a.getSamples(); if (f == null || f.length < 2000) return null;
-        float sec = f.length / (float) rate; speed = (SystemClock.elapsedRealtime() - t1) / 1000f / sec; state = String.format(java.util.Locale.ROOT, "carga %d ms, %.1f s de voz en %.1f s", t1 - t0, sec, speed * sec); android.util.Log.i("LHTrack", "voz: " + state + " · " + text);
+        float sec = f.length / (float) rate; speed = (SystemClock.elapsedRealtime() - t1) / 1000f / sec; state = String.format(java.util.Locale.ROOT, "arranque %d ms, %.1f s de voz en %.1f s", t1 - t0, sec, speed * sec); android.util.Log.i("LHTrack", "voz: " + state + " · " + text);
         float top = 0.05f; for (float v : f) top = Math.max(top, Math.abs(v)); float q = Math.min(4f, 0.92f / top);
         int lead = rate / 12; r = new short[f.length + lead]; for (int i = 0; i < f.length; i++) r[i + lead] = (short) (f[i] * q * 32767);
         synchronized (cache) { cache.put(k, r); } return r;

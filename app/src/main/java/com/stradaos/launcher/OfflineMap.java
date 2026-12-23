@@ -322,6 +322,18 @@ public class OfflineMap {
     static final String[] ROADS = {"track", "service", "living_street", "residential", "unclassified", "road",
             "tertiary", "secondary", "primary", "trunk", "motorway"};
 
+    /**
+     * LH's Track: vías que en la carretera son autovía o van desdobladas pero que OpenStreetMap guarda como carretera
+     * (la CV-16 de Castelló a l'Alcora, por ejemplo). Solo sus tramos de calzadas separadas se pintan como autovía.
+     */
+    private static final java.util.HashSet<String> DUAL = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "CS22", "CV10", "CV16", "CV18", "CV30", "CV31", "CV32", "CV33", "CV35", "CV36", "CV37", "CV40", "CV60", "CV80", "CV86"));
+    static boolean dual(String ref) {
+        if (ref == null) return false;
+        for (String r : ref.toUpperCase(java.util.Locale.ROOT).split("[;,]")) { r = r.replaceAll("[^A-Z0-9]", ""); if (DUAL.contains(r) || r.matches("AP?\\d{1,2}")) return true; }
+        return false;
+    }
+
     private int roadClass(String v) {
         if (v.endsWith("_link")) v = v.substring(0, v.length() - 5);
         if ("pedestrian".equals(v)) return 2;
@@ -588,7 +600,7 @@ public class OfflineMap {
             } else b.p += 2;
             int sp = b.byte8();
             int layer = (sp & 0xf0) >>> 4, nt = sp & 0x0f;
-            boolean tunnel = false;
+            boolean tunnel = false, oneWay = false, round = false;
             for (int t = 0; t < nt; t++) {
                 int id = b.uvar();
                 if (id < 0 || id >= wayK.length) return;
@@ -598,6 +610,8 @@ public class OfflineMap {
                 int id = tagIds[t];
                 skipVarValue(b, wayV[id], wayK[id]);
                 if ("tunnel".equals(wayK[id]) && !"no".equals(wayV[id])) tunnel = true;
+                if ("oneway".equals(wayK[id]) && !"no".equals(wayV[id])) oneWay = true;
+                if ("junction".equals(wayK[id])) round = true;
             }
             int kind = classify(tagIds, nt, z);
             // StradaV1: áreas con nombre (ITV, polígono, centro comercial, edificio…): su nombre en el centro, de cerca
@@ -616,6 +630,7 @@ public class OfflineMap {
                     && kind < ROAD && kind != RAIL && kind != RIVER && kind != STREAM;
             if ((fb & 0x40) != 0) b.str();
             String ref = (fb & 0x20) != 0 ? b.str() : null;   // número de la vía («45»), para el nombre de la calle (#85)
+            if (oneWay && !round && (kind == ROAD + 8 || kind == ROAD + 9) && dual(ref)) kind = ROAD + 10;
             if ((fb & 0x10) != 0) { b.svar(); b.svar(); }
             int blocks = (fb & 0x08) != 0 ? b.uvar() : 1;
             boolean dd = (fb & 0x04) != 0;
