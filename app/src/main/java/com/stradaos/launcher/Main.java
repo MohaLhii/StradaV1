@@ -1026,8 +1026,8 @@ public class Main extends Activity {
                 else if ("nx-surtidor".equals(v)) v1RefuelDialog(520);
                 else if ("nx-arranque".equals(v)) nxMosaic(null, new Runnable() { public void run() { } });
                 else if (v.startsWith("nx-donde")) { nxWhereOpen(false); final String q = v.length() > 9 ? v.substring(9).replace('_', ' ') : null; if (q != null) h.postDelayed(new Runnable() { public void run() { if (q.startsWith("/")) nxTalk(q); else nxFind(q); } }, 900); }
-                else if ("nx-paquetes".equals(v)) { nxPackGo(V1Voz.has(this) ? 1 : 0); }
-                else if (v.startsWith("nx-voz:")) { V1Voz.speak(this, v.substring(7).replace('_', ' ')); }
+                else if ("nx-paquetes".equals(v)) { nxPackGo(V1Voz.has(Main.this) ? 1 : 0); }
+                else if (v.startsWith("nx-voz:")) { V1Voz.speak(Main.this, v.substring(7).replace('_', ' ')); }
                 else if (v.startsWith("nx-pieza:")) { prefs.edit().putString("v1_dial", v.substring(9)).apply(); nxDialInfo(); }
                 else if (v.startsWith("nx-diseno:")) { prefs.edit().putString("v1_diseno", v.substring(10)).apply(); applyAccent(); rebuild(); }
                 else if ("nx-viajes".equals(v)) {   // historial inventado, solo para capturas

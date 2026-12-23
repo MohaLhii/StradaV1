@@ -145,7 +145,7 @@ final class V1Dest {
             if (kind != null && here) {
                 ArrayList<String> rest = new ArrayList<String>(z.words.subList(1, z.words.size()));
                 double[] at = {lat, lon}; boolean town = !rest.isEmpty() && town(q, rest, at);   // «gasolinera en Onda»
-                if (rest.isEmpty() || town) kind(q, kind, at[0], at[1], lat, lon, all);
+                if (rest.isEmpty() || town) kind(q, z, kind, at[0], at[1], lat, lon, all);
                 else { Query y = new Query(); y.words = rest; y.text = z.text; words(q, y, lat, lon, here, all); for (Hit h : all.values()) h.score += h.cat != null && h.cat.startsWith(kind) ? 14 : -10; }
             }
             if (all.size() < 6) words(q, z, lat, lon, here, all);
@@ -156,7 +156,7 @@ final class V1Dest {
         // sin repetidos (mismo nombre a menos de 150 m) ni los que quedan muy por debajo del mejor
         ArrayList<Hit> r = new ArrayList<Hit>(); double top = out.isEmpty() ? 0 : out.get(0).score;
         for (Hit h : out) {
-            if (r.size() >= limit || h.score < top - 30) break; boolean dup = false; String a = norm(h.name);
+            if (r.size() >= limit || h.score < top - 24) break; boolean dup = false; String a = norm(h.name);
             for (Hit o : r) { double d = OfflineMap.distM(o.lat, o.lon, h.lat, h.lon); String b = norm(o.name); if (d < 150 && (b.contains(a) || a.contains(b)) || h.k == 1 && o.k == 1 && d < 900 && a.equals(b)) { dup = true; break; } }
             if (!dup) r.add(h);
         }
@@ -171,7 +171,7 @@ final class V1Dest {
         String full = f.toString(); int near = 0;
         // el pueblo con ese nombre, antes que las calles que se llaman como él
         if (!z.street && z.num < 0) { Cursor c = q.rawQuery("SELECT " + COLS + " FROM d LEFT JOIN loc ON loc.id=d.lo LEFT JOIN cat ON cat.id=d.c WHERE d.k=2 AND d.w>=" + (here ? 12 : 22), null);
-            try { while (c.moveToNext()) { String n = strip(norm(c.getString(2))); if (!same(n, full)) continue; Hit h = read(c, lat, lon); if (h.w < 22 && h.km > 40) continue; h.score = 100 + h.w * 0.6 - (here ? Math.min(20, h.km * 0.06) : 0); all.put(h.id, h); } } finally { c.close(); } }
+            try { while (c.moveToNext()) { int ok = 0; for (String n : norm2(c.getString(2))) ok = Math.max(ok, n.equals(full) ? 2 : same(n, full) ? 1 : 0); if (ok == 0) continue; Hit h = read(c, lat, lon); if (here && (h.w < 22 && h.km > 40 || ok == 1 && h.km > 130 || h.w < 32 && h.km > 130)) continue; h.score = 100 + h.w * 0.6 - (here ? Math.min(20, h.km * 0.06) : 0); all.put(h.id, h); } } finally { c.close(); } }
         for (int go = here ? 0 : 1; go < 2; go++) {   // primero alrededor (unos 50 km); si hay poco, toda España
             if (go == 1 && near >= 8) break;
             String lim = go == 0 ? " AND f.docid BETWEEN " + edge(q, lat - 0.45, false) + " AND " + edge(q, lat + 0.45, true) : "";
@@ -199,11 +199,11 @@ final class V1Dest {
         for (double y = cy - ry; y <= cy + ry + 0.049; y += 0.05) for (double x = cx - rx; x <= cx + rx + 0.049; x += 0.05) in.append(in.length() > 0 ? "," : "").append((int) ((y + 90) / .05) * 10000 + (int) ((x + 180) / .05));
         return in.toString();
     }
-    private static void kind(SQLiteDatabase q, String kind, double cy, double cx, double lat, double lon, HashMap<Long, Hit> all) {
+    private static void kind(SQLiteDatabase q, Query z, String kind, double cy, double cx, double lat, double lon, HashMap<Long, Hit> all) {
         Cursor c = q.rawQuery("SELECT id,n FROM cat WHERE n LIKE ?", new String[]{kind + "%"}); StringBuilder in = new StringBuilder("0"); while (c.moveToNext()) in.append(',').append(c.getInt(0)); c.close();
         for (double r = 0.1; r < 0.5 && all.size() < 8; r *= 2) {
             c = q.rawQuery("SELECT " + COLS + " FROM d LEFT JOIN loc ON loc.id=d.lo LEFT JOIN cat ON cat.id=d.c WHERE d.cell IN(" + cells(cy, cx, r) + ") AND d.c IN(" + in + ") AND d.w>=7", null);
-            while (c.moveToNext()) { Hit h = read(c, lat, lon); double d = OfflineMap.distM(cy, cx, h.lat, h.lon) / 1000; h.score = 120 - Math.min(29, d) ; all.put(h.id, h); } c.close();
+            while (c.moveToNext()) { Hit h = read(c, lat, lon); double d = OfflineMap.distM(cy, cx, h.lat, h.lon) / 1000; h.score = 120 - Math.min(24, d); String nn = norm(h.name); for (String w : z.words) if (z.words.size() > 1 && has(nn, w)) h.score += 8; all.put(h.id, h); } c.close();
         }
     }
 
@@ -234,10 +234,10 @@ final class V1Dest {
         }
         c.close();
         double best = 0;
-        if (town && rest.length() >= 3) best = around(q, z, rest, cy, cx, 0.06, lat, lon, all, 6);
-        if (best < 0.8) around(q, z, town && rest.length() >= 4 ? rest : said, lat, lon, 0.22, lat, lon, all, town ? -4 : 0);
+        if (town && rest.length() >= 3) best = around(q, z, rest, cy, cx, 0.09, lat, lon, all, 6, cy, cx);
+        if (best < 0.8) around(q, z, town && rest.length() >= 4 ? rest : said, lat, lon, 0.22, lat, lon, all, town ? -4 : 0, town ? cy : lat, town ? cx : lon);
     }
-    private static double around(SQLiteDatabase q, Query z, String said, double cy, double cx, double r, double lat, double lon, HashMap<Long, Hit> all, double plus) {
+    private static double around(SQLiteDatabase q, Query z, String said, double cy, double cx, double r, double lat, double lon, HashMap<Long, Hit> all, double plus, double ty, double tx) {
         Cursor c = q.rawQuery("SELECT id,p FROM d WHERE cell IN(" + cells(cy, cx, r) + ")", null);
         ArrayList<double[]> best = new ArrayList<double[]>();
         while (c.moveToNext()) { double s = sound(c.getString(1), said); if (s > 0.64) best.add(new double[]{c.getLong(0), s}); }
@@ -246,7 +246,7 @@ final class V1Dest {
         for (int i = 0; i < Math.min(60, best.size()); i++) {
             long id = (long) best.get(i)[0]; if (all.containsKey(id)) continue;
             c = q.rawQuery("SELECT " + COLS + " FROM d LEFT JOIN loc ON loc.id=d.lo LEFT JOIN cat ON cat.id=d.c WHERE d.id=" + id, null);
-            if (c.moveToFirst()) { Hit h = read(c, lat, lon); h.fuzzy = true; h.score = 160 * best.get(i)[1] - 70 + plus; rank(h, z, true); all.put(id, h); }
+            if (c.moveToFirst()) { Hit h = read(c, lat, lon); h.fuzzy = true; h.score = 160 * best.get(i)[1] - 70 + plus; double km = h.km; h.km = OfflineMap.distM(ty, tx, h.lat, h.lon) / 1000; rank(h, z, true); h.km = km; all.put(id, h); }
             c.close();
         }
         return best.isEmpty() ? 0 : best.get(0)[1];
