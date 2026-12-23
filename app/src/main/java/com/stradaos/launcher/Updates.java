@@ -159,6 +159,22 @@ public class Updates {
         return r;
     }
 
+    // ── LH's Track: su propia versión, firmada siempre con la misma llave ──
+    static final String OURS = "https://github.com/MohaLhii/StradaV1/releases/download/rediseno/";
+    @SuppressWarnings("deprecation") static int code(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception e) { return Integer.MAX_VALUE; } }
+    /** Mira si hay una más nueva. Listener: null, null si ya está al día. */
+    static void ours(final Context ctx, final Listener l) {
+        new Thread(new Runnable() { public void run() {
+            try {
+                JSONObject o = new JSONObject(new String(Net.get(OURS + "version.json", 10000), "UTF-8"));
+                Release r = new Release(); r.version = safeVersion(o.getString("name")); r.notes = o.optString("notes", "") + "\n[](#sin-aviso)";
+                r.apkUrl = OURS + "LHs-Track-nuevo.apk"; r.pageUrl = "https://github.com/MohaLhii/StradaV1/releases/tag/rediseno"; r.source = "GitHub";
+                lastReport = "GitHub: " + r.version; ctx.getSharedPreferences("launcher", 0).edit().putLong("upd_last", System.currentTimeMillis()).apply();
+                l.onResult(o.getInt("code") > code(ctx) ? r : null, null);
+            } catch (Throwable e) { lastError = String.valueOf(e); l.onResult(null, lastError); }
+        } }).start();
+    }
+
     /** Solo números y puntos (p. ej. «2.11.1»); cualquier otra cosa se rechaza. */
     static String safeVersion(String tag) throws Exception {
         String v = clean(tag);

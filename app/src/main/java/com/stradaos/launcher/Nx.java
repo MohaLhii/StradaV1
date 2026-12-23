@@ -560,7 +560,7 @@ final class Nx {
             this.ampm = ampm; this.date = date; this.temp = temp; this.trip = trip;
             invalidate();
         }
-        static float height(boolean trip, boolean foot) { return 72 + (trip ? 25 : 0) + (foot ? 27 : 0); }
+        static float height(boolean trip, boolean foot) { return 72 + (trip ? 38 : 0) + (foot ? 27 : 0); }
         @Override void paint(Canvas c, float w, float h) {
             boolean ht = trip.length() > 0, hf = date.length() > 0 || temp.length() > 0;
             float H = height(ht, hf);
@@ -574,7 +574,13 @@ final class Nx {
             }
             body.shadow(c, rim); body.draw(c, shape, 0, H); body.edge(c, rim);
             float cx = w / 2, y = 0;
-            if (ht) { text(c, trip, cx, 26, 19, soft(light), semi(), Paint.Align.CENTER); y = 25; }
+            if (ht) {   // km y consumo del viaje, grandes: se leen de un vistazo
+                int k = trip.indexOf("    "); String a = k > 0 ? trip.substring(0, k) : trip, b = k > 0 ? trip.substring(k + 4) : "";
+                float wa = width(a, 30, bold()), wb = b.length() > 0 ? width(b, 30, bold()) : 0, gp = wb > 0 ? 30 : 0, sz = 30 * Math.min(1, (w - 84) / (wa + gp + wb)), q = sz / 30, sx = cx - (wa + gp + wb) * q / 2;
+                text(c, a, sx, 34, sz, ink(light), bold(), Paint.Align.LEFT);
+                if (wb > 0) { p.setStyle(Paint.Style.FILL); p.setColor(RED); r.set(sx + (wa + 14) * q, 13, sx + (wa + 16.4f) * q, 35); c.drawRoundRect(r, 1.2f, 1.2f, p); text(c, b, sx + (wa + gp) * q, 34, sz, ink(light), bold(), Paint.Align.LEFT); }
+                y = 38;
+            }
             // hora: solo se mueven las cifras que cambian
             float t = (SystemClock.uptimeMillis() - flip) / 420f;
             boolean mv = t < 1 && was.length() == time.length();
@@ -653,35 +659,39 @@ final class Nx {
     // ───────────────────────── brújula ─────────────────────────
     interface Num { float get(); }
     static final String[] WIND = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
-    /** Cinta de rumbo pegada arriba a la izquierda, como la de un avión: se desliza con el giro del coche. */
+    /** Brújula de esfera, hermana pequeña del mando: la rosa gira con el coche y la flecha del centro es el coche. */
     static class Compass extends Piece {
-        final Num dir; final Runnable tap, hold; final Body body;
-        final Path shape = new Path(), rim = new Path(), clip = new Path();
-        final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float cur = Float.NaN, fw = -1;
-        Compass(Context c, float k, boolean light, Num dir, Runnable tap, Runnable hold) { super(c, k, light); this.dir = dir; this.tap = tap; this.hold = hold; body = new Body(light); }
+        static final float Z = 140, C = 68, R0 = 60;
+        final Num dir; final Runnable tap, hold; final Knob k0 = new Knob();
+        final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); final Path a = new Path();
+        float cur = Float.NaN, vel;
+        Compass(Context c, float k, boolean light, Num dir, Runnable tap, Runnable hold) { super(c, k, light); this.dir = dir; this.tap = tap; this.hold = hold; }
         @Override void paint(Canvas c, float w, float h) {
-            float W = w - 12, H = h - 12, q = 22;
-            if (fw != w) { fw = w; for (Path a : new Path[]{shape, rim, clip}) { a.reset(); a.moveTo(W, -4); a.lineTo(W, H - q); a.quadTo(W, H, W - q, H); a.lineTo(-4, H); }
-                shape.lineTo(-4, -4); shape.close(); clip.lineTo(-4, -4); clip.close(); }
-            body.shadow(c, rim); body.draw(c, shape, 0, H); body.edge(c, rim);
             float b = dir.get(); b = ((b % 360) + 360) % 360;
             if (Float.isNaN(cur)) cur = b;
-            float d = ((b - cur + 540) % 360) - 180, m = to(0, d, dt(), 0.25f); cur = ((cur + m) % 360 + 360) % 360;
-            float cx = W / 2 + 2;
-            c.save(); c.clipPath(clip);
-            for (int i = -6; i <= 6; i++) {
-                int deg = Math.round(cur / 15f) * 15 + i * 15; float x = cx + (deg - cur) * 1.05f;
-                float a = Math.max(0, 1 - Math.abs(x - cx) / (W * 0.56f)); int dd = ((deg % 360) + 360) % 360;
-                if (dd % 45 == 0) text(c, WIND[dd / 45], x, 29, dd % 90 == 0 ? 23 : 18, alpha(dd == 0 ? (light ? 0xFFC4161E : RED_HI) : ink(light), a), bold(), Paint.Align.CENTER);
-                g.setStrokeWidth(dd % 45 == 0 ? 2.4f : 1.4f); g.setColor(alpha(ink(light), a * (dd % 45 == 0 ? 0.9f : 0.4f)));
-                c.drawLine(x, H - (dd % 45 == 0 ? 13 : 10), x, H - 4, g);
+            float d = ((b - cur + 540) % 360) - 180, dt = Math.min(0.05f, dt());
+            vel += (d * 38 - vel * 9) * dt; cur = ((cur + vel * dt) % 360 + 360) % 360;   // aguja con peso: se pasa un poco y vuelve
+            c.save(); c.translate(C, C);
+            g.setStyle(Paint.Style.FILL); g.setShader(null);
+            for (int i = 4; i > 0; i--) { g.setColor(0x12000000); c.drawCircle(0, 2.5f, R0 + i * 1.8f, g); }
+            g.setColor(0xFFFFFFFF); c.save(); c.scale(R0 / 104, R0 / 104); g.setShader(k0.metal); c.drawCircle(0, 0, 104, g); g.setShader(k0.rubber); c.drawCircle(0, 0, 95, g); g.setShader(k0.face); c.drawCircle(0, 0, 89, g); g.setShader(null); c.restore();
+            c.save(); c.rotate(-cur);
+            for (int i = 0; i < 24; i++) {
+                boolean q = i % 6 == 0; g.setStyle(Paint.Style.STROKE); g.setStrokeCap(Paint.Cap.ROUND); g.setStrokeWidth(q ? 2.8f : 1.4f); g.setColor(i == 0 ? RED_HI : q ? 0xFFFFFFFF : i % 3 == 0 ? 0xB3FFFFFF : 0x59FFFFFF);
+                c.drawLine(0, -48, 0, q ? -42 : -44, g); c.rotate(15);
             }
+            g.setStyle(Paint.Style.FILL);
+            String[] n = {"N", "E", "S", "O"};
+            for (int i = 0; i < 4; i++) { double t = i * Math.PI / 2; c.save(); c.translate((float) Math.sin(t) * 31, (float) -Math.cos(t) * 31); c.rotate(cur); text(c, n[i], 0, i == 0 ? 8.5f : 7.2f, i == 0 ? 24 : 20, i == 0 ? RED_HI : 0xFFFFFFFF, bold(), Paint.Align.CENTER); c.restore(); }
             c.restore();
-            g.setColor(RED); c.drawRect(cx - 1.4f, H - 15, cx + 1.4f, H, g);
-            if (Math.abs(d) > 0.4f) again(); else { rest(); postInvalidateDelayed(250); }
+            // el coche, siempre mirando hacia arriba
+            a.reset(); a.moveTo(0, -15); a.lineTo(10, 12); a.lineTo(0, 6.5f); a.lineTo(-10, 12); a.close(); g.setColor(0xFFFFFFFF); c.drawPath(a, g);
+            a.reset(); a.moveTo(0, -15); a.lineTo(0, 6.5f); a.lineTo(-10, 12); a.close(); g.setColor(RED); c.drawPath(a, g);
+            a.reset(); a.moveTo(-6, -57); a.lineTo(6, -57); a.lineTo(0, -46.5f); a.close(); g.setColor(0xFFFFFFFF); c.drawPath(a, g);
+            c.restore();
+            if (Math.abs(d) > 0.4f || Math.abs(vel) > 1.5f) again(); else { vel = 0; rest(); postInvalidateDelayed(250); }
         }
-        @Override int hit(float x, float y) { return x < getWidth() / k - 12 && y < getHeight() / k - 12 ? 0 : -1; }
+        @Override int hit(float x, float y) { return Math.hypot(x - C, y - C) < R0 + 4 ? 0 : -1; }
         @Override void onTap(int z) { tap.run(); }
         @Override boolean onHold(int z) { hold.run(); return true; }
     }
@@ -689,6 +699,7 @@ final class Nx {
     // ───────────────────────── reproductor ─────────────────────────
     interface Track { boolean has(); String title(); String artist(); Bitmap cover(); boolean playing(); float progress(); long pos(); long dur(); }
 
+    static Bitmap phone;   // carátula propia para lo que suena por CarPlay sin imagen
     static final Path CP = new Path();
     static void cover(Canvas c, Bitmap b, float x, float y, float z, float q, boolean light) {
         IR.set(x, y, x + z, y + z);
@@ -717,7 +728,7 @@ final class Nx {
             body.shadow(c, rim); body.draw(c, shape, y0, y1); body.edge(c, rim);
             boolean has = t.has(), on = has && t.playing();
             float z = y1 - y0 - 18; cover(c, has ? t.cover() : null, x0 + 9, y0 + 9, z, 15, light);
-            if (on) {   // barras de sonido sobre la carátula
+            if (on && (phone == null || t.cover() != phone)) {   // barras de sonido sobre la carátula
                 double ms = SystemClock.uptimeMillis() / 1000.0;
                 g.setColor(0x8C000000); r.set(x0 + 9 + z - 28, y0 + 9 + z - 24, x0 + 9 + z - 4, y0 + 9 + z - 4); c.drawRoundRect(r, 6, 6, g);
                 g.setColor(0xFFFFFFFF);
@@ -747,7 +758,9 @@ final class Nx {
     }
 
     // ───────────────────────── pantalla de viajes ─────────────────────────
-    static final class Trip { long t, min; float km, l100, eur; boolean live; }
+    static final class Trip { long t, min; float km, l100, eur; boolean live; String a = "", b = "";
+        /** «Alcora - Castellón», o «Por Alcora» si no se salió del pueblo. */
+        String route() { return a.length() == 0 && b.length() == 0 ? "" : a.length() == 0 || b.length() == 0 || a.equals(b) ? "Por " + (b.length() > 0 ? b : a) : a + " - " + b; } }
 
     /** Fondo de las pantallas completas: la misma chapa de la consola con la línea roja arriba. */
     static void sheet(Canvas c, Body b, Path p, float w, float h) {
@@ -784,7 +797,8 @@ final class Nx {
             sheet(c, body, bg, w, h);
             float dt = dt();
             if (t0 == 0) t0 = SystemClock.uptimeMillis();
-            text(c, title, 40, 60, 38, ink(light), bold(), Paint.Align.LEFT);
+            String rt = list.isEmpty() ? "" : list.get(sel).route();
+            text(c, fit(rt.length() > 0 ? rt : title, 38, bold(), w - 160), 40, 60, 38, ink(light), bold(), Paint.Align.LEFT);
             closeBtn(c, w - 52, 52, light, down == 1);
             if (list.isEmpty()) {
                 text(c, "Aún no hay viajes", w / 2, h / 2 - 6, 32, ink(light), bold(), Paint.Align.CENTER);
@@ -795,7 +809,7 @@ final class Nx {
             float sp = t.min > 0 ? t.km / (t.min / 60f) : 0;
             vk = to(vk, t.km, dt, 0.18f); vl = to(vl, t.l100, dt, 0.22f); vs = to(vs, sp, dt, 0.22f); ve = to(ve, t.eur, dt, 0.18f); bars = to(bars, 1, dt, 0.25f);
             String when = new java.text.SimpleDateFormat("EEEE d 'de' MMMM, HH:mm", ES).format(new java.util.Date(t.t));
-            text(c, (t.live ? "En marcha desde las " + new java.text.SimpleDateFormat("HH:mm", ES).format(new java.util.Date(t.t)) : when.substring(0, 1).toUpperCase(ES) + when.substring(1)), 40, 90, 21, soft(light), med(), Paint.Align.LEFT);
+            text(c, (rt.length() > 0 && !t.live && title.startsWith("Viaje t") ? title + " · " : "") + (t.live ? "En marcha desde las " + new java.text.SimpleDateFormat("HH:mm", ES).format(new java.util.Date(t.t)) : rt.length() > 0 && title.startsWith("Viaje t") ? when : when.substring(0, 1).toUpperCase(ES) + when.substring(1)), 40, 90, 21, soft(light), med(), Paint.Align.LEFT);
             float nw = text(c, String.format(ES, vk >= 100 ? "%.0f" : "%.1f", vk), 36, 226, 124, ink(light), bold(), Paint.Align.LEFT);
             text(c, "km", 44 + nw, 226, 36, soft(light), semi(), Paint.Align.LEFT);
             text(c, dur(t.min), 40, 272, 30, ink(light), semi(), Paint.Align.LEFT);

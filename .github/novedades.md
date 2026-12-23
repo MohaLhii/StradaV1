@@ -1,0 +1,8 @@
+- Km y consumo más grandes sobre la hora
+- Brújula de esfera
+- El mapa se aleja solo a partir de 60 km/h
+- Casa: se dice una vez y queda guardada
+- Resumen del viaje al aparcar, antes de que se apague la pantalla
+- Los viajes llevan nombre: Alcora - Castellón
+- Carátula propia para CarPlay
+- 24 horas de fábrica

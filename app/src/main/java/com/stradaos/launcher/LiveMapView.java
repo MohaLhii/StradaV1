@@ -931,6 +931,7 @@ public class LiveMapView extends View {
         }
         aStart = now;
         lastFixAt = now;
+        if (userZoom && speedZoom != 2 && lastKmh <= 60 && speedKmh > 60) userZoom = false;   // al salir a carretera vuelve a alejarse solo, aunque se hubiera acercado a mano
         lastKmh = speedKmh;
         // si la posición saltó (primera lectura, sin GPS un rato) el zoom también va directo
         if (!userZoom && !exploring) zoomTo(autoLevel(speedKmh), !snap);
@@ -953,14 +954,9 @@ public class LiveMapView extends View {
     private int autoLevel(float kmh) {
         int near, far;
         if (speedZoom == 2) { near = far = 17; }                     // 2.49: «Nunca»: siempre cerca
-        else if (speedZoom == 0 && compact()) {
-            // 2.49 (Andrés, Picanto): en un recuadro de mapa pequeño o en 3D, alejar a 15 deja las calles ilegibles; aquí
-            // solo se aleja un nivel y desde 80 km/h (vuelve bajo 75)
-            near = kmh > 80 ? 16 : 17;
-            far = kmh > 75 ? 16 : 17;
-        } else {
-            near = kmh > 70 ? 15 : kmh > 35 ? 16 : 17;   // lo más cerca que puede estar a esta velocidad
-            far = kmh > 65 ? 15 : kmh > 30 ? 16 : 17;    // lo más lejos (con el margen); entre los dos, se queda
+        else {   // LH's Track: por encima de 60 km/h, mapa alejado siempre (también en 3D); en autovía rápida, un nivel más
+            near = kmh > 105 ? 14 : kmh > 60 ? 15 : kmh > 35 ? 16 : 17;   // lo más cerca que puede estar a esta velocidad
+            far = kmh > 98 ? 14 : kmh > 55 ? 15 : kmh > 30 ? 16 : 17;     // lo más lejos (con el margen); entre los dos, se queda
         }
         near += zoomBias; far += zoomBias;
         // StradaV1 (Golf VII): en ciudad, un nivel más cerca que en StradaOS (calles y sitios); en autovía (nivel 15)

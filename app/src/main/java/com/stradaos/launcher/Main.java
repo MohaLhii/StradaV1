@@ -550,6 +550,7 @@ public class Main extends Activity {
         if (mediaWatcher != null) mediaWatcher.start();
         guardUsb();
         maybeWeather();
+        h.postDelayed(new Runnable() { public void run() { v1Migrate(); } }, 2500);
         h.postDelayed(new Runnable() { public void run() { autoChecks(); } }, 4000);
         updateClock();
         refreshStates();
@@ -695,7 +696,7 @@ public class Main extends Activity {
     private void updateIdleClock() {
         if (idleClock == null) return;
         Date now = new Date();
-        String fmt = prefs.getString("clock", "auto");
+        String fmt = prefs.getString("clock", "24");
         boolean h24 = "24".equals(fmt) || ("auto".equals(fmt) && android.text.format.DateFormat.is24HourFormat(this));
         idleClock.setText(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(now));
         String d = I18n.sdf(I18n.datePattern()).format(now);
@@ -1026,6 +1027,8 @@ public class Main extends Activity {
                 else if ("nx-surtidor".equals(v)) v1RefuelDialog(520);
                 else if ("nx-arranque".equals(v)) nxMosaic(null, new Runnable() { public void run() { } });
                 else if (v.startsWith("nx-donde")) { nxWhereOpen(false); final String q = v.length() > 9 ? v.substring(9).replace('_', ' ') : null; if (q != null) h.postDelayed(new Runnable() { public void run() { if (q.startsWith("/")) nxTalk(q); else nxFind(q); } }, 900); }
+                else if ("nx-aparcar".equals(v)) { prefs.edit().putLong("v1_trip_t0", System.currentTimeMillis() - 1500000).putLong("v1_trip_last", System.currentTimeMillis() - 50000).putFloat("v1_trip_m", 19400).putString("v1_trip_a", "Alcora").apply(); }
+                else if ("nx-casa".equals(v)) { prefs.edit().remove("nav_home").apply(); navigateSavedSlot("nav_home", "Casa"); }
                 else if ("nx-paquetes".equals(v)) { nxPackGo(V1Voz.has(Main.this) ? 1 : 0); }
                 else if (v.startsWith("nx-voz:")) { V1Voz.speak(Main.this, v.substring(7).replace('_', ' ')); }
                 else if (v.startsWith("nx-pieza:")) { prefs.edit().putString("v1_dial", v.substring(9)).apply(); nxDialInfo(); }
@@ -1772,6 +1775,9 @@ public class Main extends Activity {
         }
         if (!prefs.getBoolean("v1_init11", false)) {   // StradaV1: leer los datos de la pantalla FYT (temperatura exterior…)
             prefs.edit().putBoolean("v1_init11", true).putString("hw", "auto").apply();
+        }
+        if (!prefs.getBoolean("v1_init12", false)) {   // LH's Track: 24 horas de fábrica
+            SharedPreferences.Editor ck = prefs.edit().putBoolean("v1_init12", true); if ("auto".equals(prefs.getString("clock", ""))) ck.remove("clock"); ck.apply();
         }
         if (!prefs.getBoolean("v1_init10", false)) {   // StradaV1: el mínimo son 4 botones: el 4.º es «Apps», que ya va fijo abajo
             prefs.edit().putBoolean("v1_init10", true).putInt("dock_count", 4).putString("dock_0", "fn:carplay")
@@ -3893,7 +3899,7 @@ public class Main extends Activity {
     private String deg(double t) { return I18n.integer(Math.round(t)) + "°"; }
 
     private String hourLabel(int hh) {
-        String fmt = prefs.getString("clock", "auto");
+        String fmt = prefs.getString("clock", "24");
         boolean h24 = "24".equals(fmt) || ("auto".equals(fmt) && android.text.format.DateFormat.is24HourFormat(this));
         Calendar c = Calendar.getInstance();
         c.set(Calendar.HOUR_OF_DAY, hh);
@@ -4994,7 +5000,7 @@ public class Main extends Activity {
 
     /** StradaOS Prueba aplica los temas sin código, salvo que se quiera probar el desbloqueo como en la versión normal. */
     private boolean debugUnlock() {
-        return getPackageName().endsWith(".debug") && !prefs.getBoolean("lic_test", false);
+        return V1_LOCKED || getPackageName().endsWith(".debug") && !prefs.getBoolean("lic_test", false);   // LH's Track: su aspecto es suyo, sin códigos
     }
 
     /** Tarjeta translúcida con un borde fino de luz. */
@@ -7815,13 +7821,19 @@ public class Main extends Activity {
         public boolean has() { return nxUsb() || curTitle != null; }
         public String title() { return nxUsb() ? v1music.title : curTitle; }
         public String artist() { return nxUsb() ? v1music.artist : curArtist != null ? curArtist : curSource; }
-        public Bitmap cover() { return nxUsb() ? v1music.cover : curArt != null ? curArt : onlineCover(); }
+        public Bitmap cover() { return nxUsb() ? v1music.cover : curArt != null ? curArt : nxCarPlayArt(onlineCover()); }
         public boolean playing() { return nxUsb() ? v1music.playing : playingState != null ? playingState : ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive(); }
         public float progress() { return nxUsb() ? v1music.progress() : durMs > 0 && posKnown ? currentPos() / (float) durMs : 0; }
         public long pos() { return nxUsb() ? (long) (v1music.progress() * dur()) : posKnown ? currentPos() : 0; }
         public long dur() { return nxUsb() ? v1music.durMs() : durMs > 0 && posKnown ? durMs : 0; }
     };
     private V1Zlink v1zlink;
+    /** Lo que suena por CarPlay sin imagen lleva una carátula propia: un móvil con ondas y el rótulo «CarPlay». */
+    private Bitmap nxCarPlayArt(Bitmap b) {
+        if (b != null || v1zlink == null) return b;
+        if (Nx.phone == null) try { InputStream in = getAssets().open("nx/carplay.jpg"); try { Nx.phone = android.graphics.BitmapFactory.decodeStream(in); } finally { in.close(); } } catch (Throwable e) { return null; }
+        return Nx.phone;
+    }
     private boolean nxNowShown;
 
     /** La viñeta de lo que suena: entra por la derecha cuando hay algo y se va cuando no. */
@@ -7879,7 +7891,7 @@ public class Main extends Activity {
         Nx.Num dir = new Nx.Num() { public float get() { return liveMap != null ? liveMap.carBearing() : 0; } };
         Runnable cTap = new Runnable() { public void run() { if (liveMap != null) liveMap.autoZoom(); } }, cHold = new Runnable() { public void run() { v1CanExplorer(); } };
         v1Hud = Az.on ? new Az.Compass(this, s, LIGHT, dir, cTap, cHold) : new Nx.Compass(this, s, LIGHT, dir, cTap, cHold);
-        if (Az.on) place(board, v1Hud, 0, 0, Az.Compass.Z, Az.Compass.Z); else place(board, v1Hud, 0, 0, 172, 66);
+        if (Az.on) place(board, v1Hud, 0, 0, Az.Compass.Z, Az.Compass.Z); else place(board, v1Hud, 4, 4, Nx.Compass.Z, Nx.Compass.Z);
         if (!prefs.getBoolean("v1_show_compass", true)) v1Hud.setVisibility(View.GONE);
         // mandos del mapa
         String dn = prefs.getString("v1_daynight", "auto");
@@ -7949,14 +7961,14 @@ public class Main extends Activity {
         // reloj colgado del borde de arriba
         nxClock = Az.on ? new Az.Clock(this, s, LIGHT, trips) : new Nx.Clock(this, s, LIGHT, trips);
         if (Az.on) { float cx = Math.min(Az.W + (W0 - Az.W) / 2, W0 - crPillW - 8 - Az.Clock.CW / 2); nxClockDx = W0 / 2 - cx; place(board, nxClock, cx - Az.Clock.CW / 2, 6, Az.Clock.CW, Az.Clock.CH + 8); }
-        else { nxClockDx = 0; place(board, nxClock, W0 / 2 - 180, 0, 360, 146); }
+        else { nxClockDx = 0; place(board, nxClock, W0 / 2 - 180, 0, 360, 160); }
         v1IdleBox = nxClock;
         // cada pieza se guarda ya dibujada: cuando el mapa se mueve debajo, no hay que volver a pintarlas
         for (View x : new View[]{nxConsole, nxDial, nxClock, nxStrip, nxPlayer, v1Hud, crPill}) if (x != null) x.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         crApply(crPlaces(false, true));
         if (liveMap != null) liveMap.setFloating(crNavBox, crPill, nxStrip, nxDial, nxClock, nxPlayer, v1Hud, crObdBox);
         v1RenderOil(); v1RenderTemp();
-        h.removeCallbacks(v1TripCheck); h.postDelayed(v1TripCheck, 5000);
+        h.removeCallbacks(v1TripCheck); h.postDelayed(v1TripCheck, 5000); h.removeCallbacks(v1ParkCheck); h.postDelayed(v1ParkCheck, 8000);
         h.removeCallbacks(v1RefuelCheck); h.postDelayed(v1RefuelCheck, 6000);
         v1Idle = false;
         v1ClockVis();
@@ -8124,7 +8136,7 @@ public class Main extends Activity {
 
     private void nxClockText() {
         nxDialInfo();
-        String fm = prefs.getString("clock", "auto");
+        String fm = prefs.getString("clock", "24");
         boolean h24 = !"12".equals(fm) && ("24".equals(fm) || android.text.format.DateFormat.is24HourFormat(this));
         Date now = new Date();
         String d = I18n.sdf("EEEE d MMM").format(now).replace(".", "");
@@ -8134,7 +8146,7 @@ public class Main extends Activity {
         String trip = "";
         if (prefs.getBoolean("v1_show_trip", true)) {
             float km = v1TripKm(prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0), l = v1ts != null ? v1ts.aveL100() : Float.NaN;
-            trip = Float.isNaN(l) ? String.format(Nx.ES, "%.1f km    aprox. %.1f L/100", km, v1L100()) : String.format(Nx.ES, "%.1f km    %.1f L/100", km, l);
+            trip = Float.isNaN(l) ? String.format(Nx.ES, "%.1f km    ≈%.1f L/100", km, v1L100()) : String.format(Nx.ES, "%.1f km    %.1f L/100", km, l);
         }
         v1TripShown = System.currentTimeMillis();
         nxClock.set(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(now), "", prefs.getBoolean("v1_show_date", true) ? d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1) : "",
@@ -8172,7 +8184,7 @@ public class Main extends Activity {
             org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
             for (int i = 0; i < a.length(); i++) {
                 org.json.JSONObject o = a.getJSONObject(i); Nx.Trip t = new Nx.Trip();
-                t.t = o.optLong("t"); t.km = (float) o.optDouble("km", 0); t.min = o.optLong("min"); t.l100 = (float) o.optDouble("l100", v1L100()); t.eur = (float) o.optDouble("eur", 0);
+                t.t = o.optLong("t"); t.km = (float) o.optDouble("km", 0); t.min = o.optLong("min"); t.l100 = (float) o.optDouble("l100", v1L100()); t.eur = (float) o.optDouble("eur", 0); t.a = o.optString("a"); t.b = o.optString("b");
                 l.add(t);
             }
         } catch (Throwable ignored) { }
@@ -8181,6 +8193,7 @@ public class Main extends Activity {
             Nx.Trip t = new Nx.Trip(); t.live = true; t.t = t0; t.km = v1TripKm(prefs.getFloat("v1_trip_m", 0) / 1000f);
             t.min = Math.max(1, (prefs.getLong("v1_trip_last", t0) - t0) / 60000);
             float c = v1ts != null ? v1ts.aveL100() : Float.NaN; t.l100 = Float.isNaN(c) ? v1L100() : c; t.eur = t.km * t.l100 / 100f * v1Price();
+            t.a = prefs.getString("v1_trip_a", ""); if (odoLast != null) t.b = V1Town.at(this, odoLast.getLatitude(), odoLast.getLongitude());
             if (t.km >= 0.1f) l.add(t);
         }
         return l;
@@ -8530,7 +8543,7 @@ public class Main extends Activity {
     private void v1RenderIdle() {
         if (nxClock != null) { nxClockText(); return; }
         if (v1IdleClock == null) return;
-        boolean h24 = !"12".equals(prefs.getString("clock", "auto")) && ("24".equals(prefs.getString("clock", "auto")) || android.text.format.DateFormat.is24HourFormat(this));
+        boolean h24 = !"12".equals(prefs.getString("clock", "24")) && ("24".equals(prefs.getString("clock", "24")) || android.text.format.DateFormat.is24HourFormat(this));
         v1IdleClock.setText(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(new Date()));
         if (v1IdleDate != null) {
             String d = I18n.sdf("EEEE d MMM").format(new Date());
@@ -8636,9 +8649,44 @@ public class Main extends Activity {
         // StradaV1: el viaje anterior se quedó abierto (se apagó el coche antes de los 3 min): se cierra y se enseña ahora
         if (prefs.getLong("v1_trip_t0", 0) > 0 && now - prefs.getLong("v1_trip_last", now) > V1_TRIP_END_MS) v1EndTrip();
         android.content.SharedPreferences.Editor e = prefs.edit();
-        if (prefs.getLong("v1_trip_t0", 0) == 0) e.putLong("v1_trip_t0", now).putFloat("v1_trip_m", 0);
+        if (prefs.getLong("v1_trip_t0", 0) == 0) { e.putLong("v1_trip_t0", now).putFloat("v1_trip_m", 0).putString("v1_trip_a", "").putString("v1_trip_b", ""); v1Town("v1_trip_a"); v1TownAt = now; }
+        else if (now - v1TownAt > 60000) { v1TownAt = now; v1Town("v1_trip_b"); }   // por si la pantalla se apaga sin avisar
+        if (v1Parked) { v1Parked = false; if (nxSheet != null && nxSheet == v1ParkView) nxClose(); v1ParkView = null; }
         e.putFloat("v1_trip_m", prefs.getFloat("v1_trip_m", 0) + m).putLong("v1_trip_last", now).apply();
         if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE && now - v1TripShown > 3000) v1RenderIdle();
+    }
+
+    private long v1TownAt;
+    /** Guarda (en segundo plano) el pueblo en el que estamos. */
+    private void v1Town(final String key) {
+        final Location l = odoLast; if (l == null) return;
+        new Thread(new Runnable() { public void run() { String t = V1Town.at(getApplicationContext(), l.getLatitude(), l.getLongitude()); if (t.length() > 0) prefs.edit().putString(key, t).apply(); } }, "v1pueblo").start();
+    }
+
+    /**
+     * Resumen al aparcar: el coche no dice cuándo se apaga el motor y al quitar el contacto la pantalla se apaga, así que
+     * sale en cuanto el coche queda parado: a los 6 s donde ya se ha aparcado otras veces (o al llegar al destino), y a los
+     * 45 s en cualquier otro sitio. Si se vuelve a andar, se quita solo y el viaje sigue contando.
+     */
+    private boolean v1Parked; private View v1ParkView;
+    private final Runnable v1ParkCheck = new Runnable() { public void run() {
+        h.removeCallbacks(this); h.postDelayed(this, 3000);
+        if (v1Parked || !resumed || !nxOn() || !prefs.getBoolean("v1_aparcar", true) || nxSheet != null || settingsView != null || drawer != null || !hasWindowFocus()) return;
+        long t0 = prefs.getLong("v1_trip_t0", 0), still = System.currentTimeMillis() - prefs.getLong("v1_trip_last", 0); float kmh = currentKmh();
+        if (t0 == 0 || prefs.getFloat("v1_trip_m", 0) < 500 || still < 6000 || still > V1_TRIP_END_MS || !Float.isNaN(kmh) && kmh > 3) return;
+        if (Nav.active != null && Nav.remDistM > 250 || still < 45000 && !v1KnownSpot()) return;
+        v1Parked = true; nxTripSheet(nxTrips(true), "Tu viaje", "Has parado. Si sigues, el viaje sigue contando.", false); v1ParkView = nxSheet;
+    }};
+    /** ¿Aquí ya se ha terminado algún viaje, o es casa, el trabajo o el destino? */
+    private boolean v1KnownSpot() {
+        if (Nav.active != null) return true;   // solo se llega aquí a menos de 250 m del destino
+        Location l = odoLast; if (l == null) return false;
+        for (String k : new String[]{"nav_home", "nav_work"}) { Nav.Place p = Nav.savedPlace(this, k); if (p != null && OfflineMap.distM(l.getLatitude(), l.getLongitude(), p.lat, p.lon) < 200) return true; }
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
+            for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.getJSONObject(i); if (o.has("y") && OfflineMap.distM(l.getLatitude(), l.getLongitude(), o.optDouble("y"), o.optDouble("x")) < 120) return true; }
+        } catch (Throwable ignored) { }
+        return false;
     }
 
     private final Runnable v1TripCheck = new Runnable() { public void run() {
@@ -8772,12 +8820,15 @@ public class Main extends Activity {
             org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("t", t0); o.put("km", km); o.put("min", min); o.put("l100", l100); o.put("eur", euros);
+            o.put("a", prefs.getString("v1_trip_a", ""));
+            if (odoLast != null) { o.put("b", V1Town.at(this, odoLast.getLatitude(), odoLast.getLongitude())); o.put("y", Math.round(odoLast.getLatitude() * 1e4) / 1e4); o.put("x", Math.round(odoLast.getLongitude() * 1e4) / 1e4); }
+            else o.put("b", prefs.getString("v1_trip_b", ""));
             if (rd != null) {
                 // «Desde la salida» sigue contando si se para menos de 2 h: es el mismo viaje, se actualiza en vez de sumarlo otra vez
                 o.put("car", 1).put("end", System.currentTimeMillis());
                 org.json.JSONObject p = a.length() > 0 ? a.getJSONObject(a.length() - 1) : null;
                 if (p != null && p.optInt("car") == 1 && System.currentTimeMillis() - p.optLong("end") < 3 * 3600000L && km >= p.optDouble("km") && min >= p.optLong("min")) {
-                    o.put("t", p.optLong("t"));
+                    o.put("t", p.optLong("t")); if (p.optString("a").length() > 0) o.put("a", p.optString("a"));
                     org.json.JSONArray q = new org.json.JSONArray();
                     for (int i = 0; i < a.length() - 1; i++) q.put(a.get(i));
                     a = q;
@@ -9109,7 +9160,7 @@ public class Main extends Activity {
     private static final int REQ_MIC = 7431;
     private void nxWhereOpen(boolean talk) {
         if (!prefs.getBoolean("map_live", true)) prefs.edit().putBoolean("map_live", true).apply();
-        Nx.fonts(this);
+        Nx.fonts(this); nxSaveAs = null;
         final Az.Where v = new Az.Where(this, s, LIGHT, Nav.active != null, new Az.Go() {
             public void act(int w) {
                 if (w == Az.A_CLOSE) { V1Voz.enough(); nxClose(); }
@@ -9117,9 +9168,16 @@ public class Main extends Activity {
                 else if (w == Az.A_WRITE) nxWrite();
                 else if (w == Az.A_STOP) { nxClose(); stopInternalNav(); }
                 else if (w == Az.A_PACKS) nxPacks();
-                else { String k = w == Az.A_HOME ? "nav_home" : "nav_work", l = w == Az.A_HOME ? "Casa" : "Trabajo"; Nav.Place p = Nav.savedPlace(Main.this, k); if (p != null) place(p); else nxNoPlace(l); }
+                else { String k = w == Az.A_HOME ? "nav_home" : "nav_work", l = w == Az.A_HOME ? "Casa" : "Trabajo"; Nav.Place p = Nav.savedPlace(Main.this, k); if (p != null && nxSaveAs == null) place(p); else nxAskPlace(k); }
             }
-            public void place(Nav.Place p) { V1Voz.enough(); nxClose(); startInternalNav(p); }
+            public void place(Nav.Place p) {
+                V1Voz.enough();
+                if (nxSaveAs != null) {
+                    String k = nxSaveAs; nxSaveAs = null; boolean c = "nav_home".equals(k); Nav.Place q = new Nav.Place(); q.lat = p.lat; q.lon = p.lon; q.name = c ? "Casa" : "Trabajo"; q.sub = p.name + (p.sub != null && p.sub.length() > 0 ? " · " + p.sub : "");
+                    Nav.setSavedPlace(Main.this, k, q); toast(q.name + " guardada: " + p.name + ". Vuelve a pulsar para ir"); nxClose(); return;
+                }
+                nxClose(); startInternalNav(p);
+            }
             public void hold(Nav.Place p) { openPlaceOptions(p); }
         });
         v.packs = !V1Voz.has(this) || !V1Dest.has(this);
@@ -9127,6 +9185,13 @@ public class Main extends Activity {
         v.list(l); v.state(Az.Where.IDLE, "¿A dónde vamos?", l.isEmpty() ? "Pulsa el micrófono y dilo: un sitio, una calle con su número o un pueblo" : "Tus favoritos y últimos destinos");
         nxOpen(v); nxWhere = v;
         if (talk) h.postDelayed(new Runnable() { public void run() { if (nxWhere == v) nxTalk(); } }, 500);
+    }
+    /** Casa o Trabajo sin guardar: se dice o se escribe una vez y, al tocar el resultado, queda guardado para siempre. */
+    private String nxSaveAs;
+    private void nxAskPlace(String key) {
+        nxWhereOpen(false); if (nxWhere == null) return;
+        nxSaveAs = key; boolean c = "nav_home".equals(key);
+        nxWhere.list(new ArrayList<Nav.Place>()); nxWhere.state(Az.Where.IDLE, c ? "¿Dónde está tu casa?" : "¿Dónde trabajas?", "Dila o escríbela y toca el resultado: se guarda para siempre");
     }
     private void nxNoPlace(String l) { toast("Aún no has guardado «" + l + "». Busca la dirección, mantenla pulsada y elige «Guardar como " + l + "»"); }
     private void nxTalk() { nxTalk(null); }
@@ -10056,7 +10121,7 @@ public class Main extends Activity {
             Calendar c = Calendar.getInstance();
             c.set(Calendar.HOUR_OF_DAY, sun[1] / 60);
             c.set(Calendar.MINUTE, sun[1] % 60);
-            String fm = prefs.getString("clock", "auto");
+            String fm = prefs.getString("clock", "24");
             boolean h24 = "24".equals(fm) || ("auto".equals(fm) && android.text.format.DateFormat.is24HourFormat(this));
             TextView a = crTv("", 13, true, false);
             a.setText(I18n.t("Atardecer") + ": " + I18n.sdf(h24 ? "HH:mm" : "h:mm a").format(c.getTime()));
@@ -13653,29 +13718,7 @@ public class Main extends Activity {
 
     private void navigateSavedSlot(String key, String label) {
         Nav.Place p = Nav.savedPlace(this, key);
-        // StradaV1: la casa viene escrita de fábrica; la primera vez se busca (con o sin internet) y queda guardada.
-        // Se cambia como siempre en Navegación → Casa.
-        final String hq = prefs.getString("v1_home_query", null);
-        if (p == null && "nav_home".equals(key) && hq != null) {
-            toast("Buscando tu casa…");
-            Nav.search(this, hq, 40.067, -0.200, false, new Nav.SearchCb() {
-                public void onResult(List<Nav.Place> places, String error) {
-                    if (places == null || places.isEmpty()) {
-                        prefs.edit().putString("v1_home_query", "Joan Fuster, l'Alcora").apply();
-                        toast("No encontré la casa. Configúrala en Navegación → Casa");
-                        if (prefs.getBoolean("map_live", true)) openNavSearch();
-                        return;
-                    }
-                    Nav.Place h = places.get(0);
-                    h.name = "Casa";
-                    h.sub = "Calle Joan Fuster 2, l'Alcora";
-                    Nav.setSavedPlace(Main.this, "nav_home", h);
-                    prefs.edit().remove("v1_home_query").apply();
-                    startInternalNav(h);
-                }
-            });
-            return;
-        }
+        if (p == null && nxOn() && ("nav_home".equals(key) || "nav_work".equals(key))) { nxAskPlace(key); return; }   // la primera vez se pregunta y queda guardada
         if (p == null) {
             toast("Configura «" + label + "» primero en Navegación");
             if (prefs.getBoolean("map_live", true)) openNavSearch();
@@ -14659,7 +14702,7 @@ public class Main extends Activity {
         else if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE) v1RenderIdle();
         if (timeTv == null) return;
         Date now = new Date();
-        String fmt = prefs.getString("clock", "auto");
+        String fmt = prefs.getString("clock", "24");
         boolean h24 = "24".equals(fmt) || ("auto".equals(fmt) && android.text.format.DateFormat.is24HourFormat(this));
         timeTv.setText(I18n.sdf(h24 ? "HH:mm" : "h:mm a").format(now));
         if ((cardsClock || ckClock || mgClock) && !h24) {
@@ -15823,7 +15866,7 @@ public class Main extends Activity {
     }
 
     private String clockLabel() {
-        String c = prefs.getString("clock", "auto");
+        String c = prefs.getString("clock", "24");
         return "12".equals(c) ? "12 horas" : "24".equals(c) ? "24 horas" : "Automático";
     }
 
@@ -16889,7 +16932,7 @@ public class Main extends Activity {
 
     /** Hora del día (minutos) con el formato elegido en Ajustes → Reloj. */
     private String fmtMinutes(int m) {
-        String fmt = prefs.getString("clock", "auto");
+        String fmt = prefs.getString("clock", "24");
         boolean h24 = "24".equals(fmt) || ("auto".equals(fmt) && android.text.format.DateFormat.is24HourFormat(this));
         Calendar c = Calendar.getInstance();
         c.set(Calendar.HOUR_OF_DAY, m / 60);
@@ -16899,7 +16942,7 @@ public class Main extends Activity {
 
     private void askDarkTime(final String key, int def, String title) {
         int cur = prefs.getInt(key, def);
-        String fmt = prefs.getString("clock", "auto");
+        String fmt = prefs.getString("clock", "24");
         boolean h24 = "24".equals(fmt) || ("auto".equals(fmt) && android.text.format.DateFormat.is24HourFormat(this));
         pickTime(title, cur, h24, new IntCb() { public void on(int minutes) {
             prefs.edit().putInt(key, minutes).apply();
@@ -18070,7 +18113,7 @@ public class Main extends Activity {
             prefs.getBoolean("status_icons", true), new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("status_icons", i == 1).apply(); rebuild();
             }});
-        String ck = prefs.getString("clock", "auto");
+        String ck = prefs.getString("clock", "24");
         segmented(top, "Formato de hora", null, new String[]{"Auto", "12 h", "24 h"}, "12".equals(ck) ? 1 : "24".equals(ck) ? 2 : 0,
             new IntCb() { public void on(int i) {
                 prefs.edit().putString("clock", i == 1 ? "12" : i == 2 ? "24" : "auto").apply(); updateClock(); showSettings(settingsCat);
@@ -19204,7 +19247,7 @@ public class Main extends Activity {
         row(bk, "Guardar una copia", "Ajustes, mantenimientos, kilometraje y la foto del vehículo en un archivo, en la pantalla o en una USB. Nada se sube a internet",
             lastBk > 0 ? I18n.sdf("d MMM, HH:mm").format(new Date(lastBk)) : null, new Runnable() { public void run() { backupSave(); } });
         row(bk, "Restaurar una copia", "Recupera todo después de restablecer la pantalla, o pásalo a otra pantalla", null, new Runnable() { public void run() { backupRestore(); } });
-        toggle(bk, "Copia automática", Canal.PLAY && Store.saf() ? "Cada vez que cambias algo se actualiza una copia en la carpeta Download/StradaOS" : "Cada vez que cambias algo se actualiza una copia en la pantalla y en la USB que esté conectada", prefs.getBoolean("backup_auto", false), new IntCb() { public void on(int i) {
+        toggle(bk, "Copia automática", Canal.PLAY && Store.saf() ? "Cada vez que cambias algo se actualiza una copia en la carpeta Download/StradaOS" : "Cada vez que cambias algo se actualiza una copia en la pantalla y en la USB que esté conectada", prefs.getBoolean("backup_auto", true), new IntCb() { public void on(int i) {
             prefs.edit().putBoolean("backup_auto", i == 1).apply();
             if (i == 1) { h.removeCallbacks(autoBackup); h.postDelayed(autoBackup, 500); }
             showSettings(settingsCat);
@@ -19508,18 +19551,56 @@ public class Main extends Activity {
         maybeWeather();
     }
 
+    // ── primera vez: datos de la copia y adiós a la app anterior (com.stradaos.launcher.debug, que no se podía actualizar) ──
+    private static final String V1_OLD = "com.stradaos.launcher.debug";
+    private boolean v1Migrating;
+    /** ¿Instalación recién hecha, todavía sin mirar si hay una copia que recuperar? (Mientras, no se escribe copia encima.) */
+    private boolean v1Fresh() { return !prefs.getBoolean("v1_mig", false); }
+    private boolean v1OldHere() { try { getPackageManager().getPackageInfo(V1_OLD, 0); return !V1_OLD.equals(getPackageName()); } catch (Throwable e) { return false; } }
+    private void v1Migrate() {
+        if (!resumed || v1Migrating) return;
+        if (!v1Fresh()) { if (v1OldHere() && !prefs.getBoolean("v1_old_no", false)) v1DropOld(); return; }
+        if (SDK >= 23 && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) return;   // se vuelve a mirar al dar el permiso
+        if (prefs.contains("v1_trips") || prefs.contains("nav_home")) { prefs.edit().putBoolean("v1_mig", true).apply(); return; }   // ya tiene sus datos
+        v1Migrating = true;
+        new Thread(new Runnable() { public void run() {
+            String got = null; long when = 0;
+            try { List<Backup.Info> l = Backup.find(Main.this); if (!l.isEmpty()) { got = new String(Backup.readAll(new java.io.FileInputStream(l.get(0).file)), "UTF-8"); when = l.get(0).created; } } catch (Throwable ignored) { }
+            final String json = got; final long at = when;
+            h.post(new Runnable() { public void run() {
+                v1Migrating = false; if (isFinishing()) return;
+                if (json != null) {
+                    String err = Backup.apply(Main.this, json); prefs.edit().putBoolean("v1_mig", true).apply();
+                    if (err == null) { reloadAll(); toast("He recuperado tus datos (copia del " + I18n.sdf("d MMM, HH:mm").format(new Date(at)) + ")"); android.util.Log.i("LHTrack", "copia recuperada"); }
+                    if (v1OldHere()) h.postDelayed(new Runnable() { public void run() { v1DropOld(); } }, 3000);
+                } else if (v1OldHere()) new TB(Main.this, dlg()).setTitle("¿Te traigo tus datos?")
+                    .setMessage("Aún tienes la app anterior. Ábrela y ve a Ajustes → Sistema → Guardar una copia. Al volver aquí, LH's Track recupera sola tu casa, tus viajes y tus ajustes.")
+                    .setPositiveButton("Abrir la anterior", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { launchPkg(V1_OLD); } })
+                    .setNegativeButton("Empezar de cero", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { prefs.edit().putBoolean("v1_mig", true).apply(); v1DropOld(); } }).show();
+                else prefs.edit().putBoolean("v1_mig", true).apply();
+            } });
+        } }, "v1copia").start();
+    }
+    private void v1DropOld() {
+        if (!resumed || !v1OldHere()) return;
+        prefs.edit().putBoolean("v1_old_no", true).apply();
+        new TB(this, dlg()).setTitle("Quita la app anterior").setMessage("Esta versión ya se actualiza sola encima, sin borrar nada. La anterior ya no hace falta.")
+            .setPositiveButton("Quitarla", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { try { startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + V1_OLD)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable e) { toast("Quítala desde Apps, manteniéndola pulsada"); } } })
+            .setNegativeButton("Ahora no", null).show();
+    }
+
     /** Copia automática: se actualiza poco después de cada cambio (y cada media hora si solo avanzó el kilometraje). */
     private long backupDue;
     private final Runnable autoBackup = new Runnable() { public void run() {
         backupDue = 0;
-        if (!prefs.getBoolean("backup_auto", false)) return;
+        if (!prefs.getBoolean("backup_auto", true) || v1Fresh()) return;
         new Thread(new Runnable() { public void run() {
             if (Backup.auto(Main.this) > 0) prefs.edit().putLong("backup_last", System.currentTimeMillis()).apply();
         }}).start();
     }};
     private final SharedPreferences.OnSharedPreferenceChangeListener backupWatch = new SharedPreferences.OnSharedPreferenceChangeListener() {
         public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
-            if (key == null || Backup.skip(key) || !sp.getBoolean("backup_auto", false)) return;
+            if (key == null || Backup.skip(key) || !sp.getBoolean("backup_auto", true)) return;
             long delay = "odo_gps_m".equals(key) ? 30 * 60000L : 8000L, due = SystemClock.uptimeMillis() + delay;
             if (backupDue != 0 && backupDue <= due) return;   // ya hay una programada para antes
             backupDue = due;
@@ -19752,7 +19833,7 @@ public class Main extends Activity {
     /** StradaV1: qué se ve en la pantalla de inicio (al principio de «Barra y botones»). */
     private void v1Personal(LinearLayout body) {
         LinearLayout p = section(body, "Personalizar la pantalla de inicio");
-        String ck = prefs.getString("clock", "auto");
+        String ck = prefs.getString("clock", "24");
         segmented(p, "Formato de hora", null, new String[]{"Auto", "12 h", "24 h"}, "12".equals(ck) ? 1 : "24".equals(ck) ? 2 : 0,
             new IntCb() { public void on(int i) {
                 prefs.edit().putString("clock", i == 1 ? "12" : i == 2 ? "24" : "auto").apply(); updateClock(); showSettings(settingsCat);
@@ -19763,7 +19844,7 @@ public class Main extends Activity {
         row(vz, "Voz de la guía", V1Voz.has(this) ? V1Voz.NAMES[V1Voz.voice(this)] + ". Toca para oír las diez y elegir" : "Diez voces, de mujer y de hombre. Primero instala el paquete de arriba", null, new Runnable() { public void run() { nxVoicePick(); } });
         row(vz, V1Packs.NAME[1], V1Packs.line(this, 1), null, new Runnable() { public void run() { nxPacks(); } });
         v1Toggle(p, "Lo que suena", "Carátula, título, avance y botones de CarPlay (Spotify, Podcasts…). Mira la carátula en internet con el título y el artista", "v1_ahora", true);
-        row(p, "Saludo al arrancar", prefs.getString("v1_saludo", "Buen viaje").length() > 0 ? "«" + prefs.getString("v1_saludo", "Buen viaje") + "». Pon el nombre de tu copiloto" : "Sin saludo", null, new Runnable() { public void run() { nxGreet(); } });
+        v1Toggle(p, "Resumen al aparcar", "Al parar el coche enseña el viaje, antes de que se apague la pantalla", "v1_aparcar", true);
         v1Toggle(p, "Música", "Botón en la barra para la música del USB", "v1_musica", false);
         v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio, encima de la hora", "v1_show_trip", true);
         v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
@@ -19790,6 +19871,7 @@ public class Main extends Activity {
         r.addView(logo, 0, new LinearLayout.LayoutParams((int) (76 * s), (int) (76 * s)));
         ((LinearLayout.LayoutParams) r.getChildAt(1).getLayoutParams()).leftMargin = (int) (14 * s);
         row(c, "Versión", null, Updates.currentVersion(this), null);
+        row(c, "Buscar actualización", "Se instala encima y conserva tus datos", null, new Runnable() { public void run() { checkUpdates(true); } });
         row(c, "Android de la pantalla", "Real: " + androidName(SDK) + " · ver qué funciona aquí", android.os.Build.VERSION.RELEASE + " (API " + SDK + ")", new Runnable() { public void run() { showCompat(); } });
         row(c, "Registro de fallos", "Cierres inesperados o bloqueos de LH's Track en esta pantalla", Guard.read(this) == null ? "Sin fallos" : "Ver",
             new Runnable() { public void run() { showGuardLog(); } });
@@ -19827,6 +19909,7 @@ public class Main extends Activity {
         if (getPackageName().endsWith(".debug")) auto = false;   // la versión de prueba no ofrece actualizar a la normal
         if (Canal.PLAY) auto = false;                            // en Play actualiza la tienda
         if (auto && now - prefs.getLong("upd_last", 0) > 20L * 3600 * 1000) { checkUpdates(false); return; }
+        if (V1_LOCKED) return;
         // recuadro tipo SimpMusic: tras 5 días de uso y 15 aperturas, y luego cada 45 días si eligió «Más tarde»
         int opens = prefs.getInt("opens", 0) + 1;
         long first = prefs.getLong("first_use", 0);
@@ -19844,7 +19927,7 @@ public class Main extends Activity {
         if (updBusy) return;
         updBusy = true;
         if (manual) toast("Buscando actualizaciones…");
-        Updates.check(this, new Updates.Listener() {
+        Updates.ours(this, new Updates.Listener() {
             public void onResult(final Updates.Release r, final String err) {
                 h.post(new Runnable() { public void run() {
                     updBusy = false;
@@ -19954,7 +20037,7 @@ public class Main extends Activity {
         new Thread(new Runnable() { public void run() {
             File out = null;
             try {
-                if (r.apkUrl == null || !r.apkUrl.startsWith(Updates.APK_PREFIX)) throw new Exception("origen no permitido");
+                if (r.apkUrl == null || !r.apkUrl.startsWith(Updates.OURS)) throw new Exception("origen no permitido");
                 byte[] data = Net.get(r.apkUrl, 60000);
                 File dir = getExternalFilesDir(null);
                 if (dir == null) dir = getFilesDir();

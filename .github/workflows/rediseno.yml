@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: rediseno
@@ -23,22 +24,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: python3 .github/scripts/v1_radares.py || true
       - run: bash .github/scripts/voz_libs.sh arm64-v8a armeabi-v7a
-      - run: ./gradlew --no-daemon assembleDebug
+      # Firma: siempre la misma llave (secreto LH_FIRMA = «contraseña.llave en base64»), para que cada APK se instale encima
+      # del anterior sin perder datos. Sin el secreto se compila igual, pero no se publica: saldría con otra firma.
+      - name: Firma
+        env: { LH_FIRMA: '${{ secrets.LH_FIRMA }}' }
+        run: |
+          V=$(printf %s "$LH_FIRMA" | tr -d ' \r\n'); if [ -z "$V" ]; then echo "::warning::Falta el secreto LH_FIRMA: no se publica el APK"; exit 0; fi
+          P=${V%%.*}; echo "::add-mask::$P"; printf %s "${V#*.}" | base64 -d > "$RUNNER_TEMP/lh.p12"
+          { echo "STRADAOS_KEYSTORE=$RUNNER_TEMP/lh.p12"; echo "STRADAOS_KEYSTORE_PASSWORD=$P"; echo "STRADAOS_KEY_ALIAS=lhtrack"; echo "STRADAOS_KEY_PASSWORD=$P"; echo "FIRMADA=si"; } >> "$GITHUB_ENV"
+      - run: ./gradlew --no-daemon assembleDebug -Pcoche
       - run: cp app/build/outputs/apk/debug/*.apk LHs-Track-nuevo.apk; ls -la *.apk
+      - name: Comprobar que es la firma de siempre
+        if: env.FIRMADA == 'si'
+        run: |
+          H=$($(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner verify --print-certs LHs-Track-nuevo.apk | grep -m1 -i 'SHA-256' | sed 's/.*: //')
+          echo "$H"; [ "$H" = "$(cat .github/firma.sha256)" ] || { echo "::error::El APK no lleva la firma de siempre"; exit 1; }
+          python3 -c "import json,os;n=os.environ['GITHUB_RUN_NUMBER'];json.dump({'code':3000+int(n),'name':'3.'+n,'notes':open('.github/novedades.md').read()},open('version.json','w'),ensure_ascii=False)"; cat version.json
       - name: La misma app para el simulador (x86)
         run: bash .github/scripts/voz_libs.sh x86_64 && ./gradlew --no-daemon assembleDebug && cp app/build/outputs/apk/debug/*.apk LHs-Track-simulador.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk-simulador, path: LHs-Track-simulador.apk, retention-days: 5 }
       - uses: actions/upload-artifact@v4
         with: { name: apk-rediseno, path: LHs-Track-nuevo.apk }
-      - env:
+      - if: env.FIRMADA == 'si'
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
           SHORT=$(git rev-parse --short HEAD)
           if gh release view rediseno >/dev/null 2>&1; then
-            gh release upload rediseno LHs-Track-nuevo.apk --clobber
+            gh release upload rediseno LHs-Track-nuevo.apk version.json --clobber
           else
-            gh release create rediseno LHs-Track-nuevo.apk --target "$GITHUB_SHA" --title "LH's Track, diseño nuevo" --notes "Rediseño completo, aparte de la versión normal." --prerelease --latest=false
+            gh release create rediseno LHs-Track-nuevo.apk version.json --target "$GITHUB_SHA" --title "LH's Track, diseño nuevo" --notes "Rediseño completo, aparte de la versión normal." --prerelease --latest=false
           fi
   capturas:
     needs: build
@@ -55,6 +71,10 @@ jobs:
         run: curl -sSfL -o spain.map https://download.mapsforge.org/maps/v5/europe/spain.map
       - name: Voz, dictado y destinos
         run: for p in voz destinos; do curl -sSfL -o LHs-Track-$p.zip https://github.com/${{ github.repository }}/releases/download/datos/LHs-Track-$p.zip || true; done; ls -la *.zip
+      - name: La app anterior, para probar el paso de los datos
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { name: apk-simulador, run-id: 51358492288, github-token: '${{ github.token }}', path: anterior }
       - name: Canciones de prueba
         run: |
           sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
@@ -79,6 +99,6 @@ jobs:
         run: |
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           mkdir -p /tmp/s && cp -r salida/* /tmp/s/ || true
-          git checkout --orphan capturas-rediseno && git rm -rfq . ; rm -f spain.map *.apk *.mp3 *.zip *.wav cover.jpg
+          git checkout --orphan capturas-rediseno && git rm -rfq . ; rm -rf anterior; rm -f spain.map *.apk *.mp3 *.zip *.wav cover.jpg
           rm -rf salida; mkdir nx && cp /tmp/s/* nx/ ; echo "$GITHUB_SHA" > nx/commit.txt
           git add nx && git commit -qm "Capturas ${GITHUB_SHA::7}" && git push -qf origin capturas-rediseno

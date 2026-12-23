@@ -32,13 +32,13 @@ android {
     compileSdk play ? 36 : 35
 
     defaultConfig {
-        applicationId 'com.stradaos.launcher'
+        applicationId 'com.lhtrack.app'
         // Android 4.1+: el objetivo del proyecto es revivir pantallas de carro antiguas.
         minSdk play ? 23 : 21   // LH's Track: la voz natural necesita Android 5
         // 28 a propósito: mantiene el comportamiento probado en pantallas viejas y nuevas (Play exige 36).
         targetSdk play ? 36 : 28
-        versionCode 91
-        versionName '2.53.0'
+        versionCode 3000 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()   // sube solo en cada compilación: cada APK se instala encima del anterior
+        versionName '3.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
         manifestPlaceholders = [appLabel: 'StradaOS']
     }
 
@@ -63,8 +63,9 @@ android {
         // Versión de prueba: se instala junto a la normal (otro paquete y otro nombre). En GitHub Actions se firma
         // con la misma llave que la normal para que cada prueba nueva se instale encima de la anterior.
         debug {
-            applicationIdSuffix '.debug'
-            versionNameSuffix '-prueba'
+            // -Pcoche: la que va al coche (com.lhtrack.app). Sin él, la del simulador, con los mandos de prueba
+            if (project.hasProperty('coche')) debuggable false
+            else { applicationIdSuffix '.debug'; versionNameSuffix '-prueba' }
             manifestPlaceholders = [appLabel: 'LH’s Track']
             if (ksPath) signingConfig signingConfigs.release
         }
