@@ -1,0 +1,33 @@
+name: Promo
+on: {push: {branches: [promo]}}
+permissions: {contents: write, actions: read}
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk-simulador, run-id: 51358492288, github-token: '${{ github.token }}' }
+      - uses: actions/cache@v4
+        id: mapa
+        with: { path: spain.map, key: spain-map-v5-1 }
+      - if: steps.mapa.outputs.cache-hit != 'true'
+        run: curl -sSfL -o spain.map https://download.mapsforge.org/maps/v5/europe/spain.map
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          arch: x86_64
+          target: default
+          disk-size: 6000M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -skin 2048x1200
+          script: bash .github/scripts/promo.sh LHs-Track-simulador.apk salida
+      - if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          mkdir -p /tmp/s && cp -r salida/* /tmp/s/ || true
+          git checkout --orphan capturas-promo && git rm -rfq . ; rm -rf spain.map *.apk salida; mkdir promo && cp /tmp/s/* promo/
+          git add promo && git commit -qm "Capturas promo" && git push -qf origin capturas-promo
