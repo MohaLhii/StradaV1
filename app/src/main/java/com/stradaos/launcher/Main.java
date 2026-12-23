@@ -1777,6 +1777,12 @@ public class Main extends Activity {
         if (!prefs.getBoolean("v1_init11", false)) {   // StradaV1: leer los datos de la pantalla FYT (temperatura exterior…)
             prefs.edit().putBoolean("v1_init11", true).putString("hw", "auto").apply();
         }
+        if (!prefs.getBoolean("v1_init13", false)) {   // LH's Track: 5,5 L/100 y 1,60 €/L de fábrica (quien tenía los de antes pasa a estos; lo puesto a mano se respeta)
+            SharedPreferences.Editor fe = prefs.edit().putBoolean("v1_init13", true);
+            if (Math.abs(prefs.getFloat("v1_l100", 5f) - 5f) < 0.001f) fe.remove("v1_l100");
+            if (Math.abs(prefs.getFloat("v1_fuel_price", 1.45f) - 1.45f) < 0.0005f) fe.remove("v1_fuel_price");
+            fe.apply();
+        }
         if (!prefs.getBoolean("v1_init12", false)) {   // LH's Track: 24 horas de fábrica
             SharedPreferences.Editor ck = prefs.edit().putBoolean("v1_init12", true); if ("auto".equals(prefs.getString("clock", ""))) ck.remove("clock"); ck.apply();
         }
@@ -8785,8 +8791,8 @@ public class Main extends Activity {
         return gpsKm;
     }
 
-    private float v1L100() { return prefs.getFloat("v1_l100", 5.0f); }
-    private float v1Price() { return prefs.getFloat("v1_fuel_price", 1.45f); }
+    private float v1L100() { return prefs.getFloat("v1_l100", 5.5f); }
+    private float v1Price() { return prefs.getFloat("v1_fuel_price", 1.6f); }
 
     private void v1EndTrip() { v1EndTrip(false); }
 
