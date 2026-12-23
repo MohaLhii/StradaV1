@@ -32,7 +32,7 @@ jobs:
           V=$(printf %s "$LH_FIRMA" | tr -d ' \r\n'); if [ -z "$V" ]; then echo "::warning::Falta el secreto LH_FIRMA: no se publica el APK"; exit 0; fi
           P=${V%%.*}; echo "::add-mask::$P"; printf %s "${V#*.}" | base64 -d > "$RUNNER_TEMP/lh.p12"
           { echo "STRADAOS_KEYSTORE=$RUNNER_TEMP/lh.p12"; echo "STRADAOS_KEYSTORE_PASSWORD=$P"; echo "STRADAOS_KEY_ALIAS=lhtrack"; echo "STRADAOS_KEY_PASSWORD=$P"; echo "FIRMADA=si"; } >> "$GITHUB_ENV"
-      - run: ./gradlew --no-daemon assembleDebug -Pcoche
+      - run: for i in 1 2 3; do ./gradlew --no-daemon assembleDebug -Pcoche && exit 0; sleep 30; done; exit 1   # reintenta si falla la red
       - run: cp app/build/outputs/apk/debug/*.apk LHs-Track-nuevo.apk; ls -la *.apk
       - name: Comprobar que es la firma de siempre
         if: env.FIRMADA == 'si'
