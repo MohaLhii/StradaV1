@@ -172,8 +172,12 @@ final class V1Dest {
         StringBuilder m = new StringBuilder(), f = new StringBuilder(); for (String w : z.words) { m.append(w).append(w.length() > 3 ? "* " : " "); f.append(f.length() > 0 ? " " : "").append(w); }
         String full = f.toString(); int near = 0;
         // el pueblo con ese nombre, antes que las calles que se llaman como él
-        if (!z.street && z.num < 0) { Cursor c = q.rawQuery("SELECT " + COLS + " FROM d LEFT JOIN loc ON loc.id=d.lo LEFT JOIN cat ON cat.id=d.c WHERE d.k=2 AND d.w>=" + (here ? 12 : 22), null);
-            try { while (c.moveToNext()) { int ok = 0; for (String n : norm2(c.getString(2))) ok = Math.max(ok, n.equals(full) ? 2 : same(n, full) ? 1 : 0); if (ok == 0) continue; Hit h = read(c, lat, lon); if (here && (h.w < 22 && h.km > 40 || ok == 1 && h.km > 130 || h.w < 32 && h.km > 130)) continue; h.score = 100 + h.w * 0.6 - (here ? Math.min(20, h.km * 0.06) : 0); all.put(h.id, h); } } finally { c.close(); } }
+        if (!z.street && z.num < 0) for (Object[] t : towns(q)) {
+            int ok = 0; for (String n : (String[]) t[1]) ok = Math.max(ok, n.equals(full) ? 2 : same(n, full) ? 1 : 0); if (ok == 0) continue;
+            double km = here ? OfflineMap.distM(lat, lon, (Double) t[2], (Double) t[3]) / 1000 : 0; if (here && km > 130 && (ok == 1 || (Integer) t[4] < 32)) continue;
+            Cursor c = q.rawQuery("SELECT " + COLS + " FROM d LEFT JOIN loc ON loc.id=d.lo LEFT JOIN cat ON cat.id=d.c WHERE d.id=" + t[0], null);
+            try { if (c.moveToFirst()) { Hit h = read(c, lat, lon); h.score = 100 + h.w * 0.6 - (here ? Math.min(20, h.km * 0.06) : 0); all.put(h.id, h); } } finally { c.close(); }
+        }
         for (int go = here ? 0 : 1; go < 2; go++) {   // primero alrededor (unos 50 km); si hay poco, toda España
             if (go == 1 && near >= 8) break;
             String lim = go == 0 ? " AND f.docid BETWEEN " + edge(q, lat - 0.45, false) + " AND " + edge(q, lat + 0.45, true) : "";
@@ -184,7 +188,9 @@ final class V1Dest {
                 if (in == 0) continue;   // solo coincide el pueblo
                 h.score = 60 + 25.0 * in / z.words.size() + (same(bare, full) ? 18 : bare.startsWith(full) ? 9 : 0) - Math.min(12, Math.max(0, bare.length() - full.length()) * 0.35);
                 if (in < z.words.size() && nl.length() > 0) h.score += in + at == z.words.size() ? 18 + 25.0 * at / z.words.size() * 0.6 + (same(bare, said.toString()) ? 18 : 0) - (has(nn, z.words.get(0)) ? 0 : 12) : 12;   // dijo también el pueblo
-                rank(h, z, here); all.put(h.id, h); if (h.km < 60) near++;
+                rank(h, z, here);
+                if (h.k == 2 && h.w >= 12 && here && h.km < 40 && !z.street && z.num < 0 && norm2(h.name).contains(full)) h.score = 107 - h.km * 0.06;   // aldeas y masías de alrededor
+                all.put(h.id, h); if (h.km < 60) near++;
             } } finally { c.close(); }
         }
     }
@@ -209,12 +215,23 @@ final class V1Dest {
         }
     }
 
+    /** Los pueblos y ciudades (7.000), en memoria: {id, nombres[], lat, lon, peso}. */
+    private static ArrayList<Object[]> towns; private static SQLiteDatabase townsOf;
+    private static synchronized List<Object[]> towns(SQLiteDatabase q) {
+        if (towns != null && townsOf == q) return towns;
+        ArrayList<Object[]> r = new ArrayList<Object[]>(7200); long last = -1; int n;
+        do {   // por tandas: así cada una cabe de una vez en la ventana del cursor
+            n = 0; Cursor c = q.rawQuery("SELECT id,n,y,x,w FROM town WHERE id>" + last + " ORDER BY id LIMIT 2500", null);
+            try { while (c.moveToNext()) { n++; last = c.getLong(0); r.add(new Object[]{last, norm2(c.getString(1)).toArray(new String[0]), c.getInt(2) / 1e5, c.getInt(3) / 1e5, c.getInt(4)}); } } finally { c.close(); }
+        } while (n == 2500);
+        towns = r; townsOf = q; return r;
+    }
     /** ¿Las palabras son el nombre de un pueblo? Deja en at dónde está. */
     private static boolean town(SQLiteDatabase q, List<String> w, double[] at) {
         StringBuilder f = new StringBuilder(); for (String x : w) f.append(f.length() > 0 ? " " : "").append(x);
-        Cursor c = q.rawQuery("SELECT n,y,x,w FROM d WHERE k=2 AND w>=22", null); double best = -1e9, y = 0, x = 0;
-        while (c.moveToNext()) for (String n : norm2(c.getString(0))) if (same(n, f.toString())) { double la = c.getInt(1) / 1e5, lo = c.getInt(2) / 1e5, s = c.getInt(3) * 4 - OfflineMap.distM(at[0], at[1], la, lo) / 1000; if (s > best) { best = s; y = la; x = lo; } }
-        c.close(); if (best < -1e8) return false; at[0] = y; at[1] = x; return true;
+        double best = -1e9, y = 0, x = 0;
+        for (Object[] t : towns(q)) for (String n : (String[]) t[1]) if (same(n, f.toString())) { double la = (Double) t[2], lo = (Double) t[3], s = (Integer) t[4] * 4 - OfflineMap.distM(at[0], at[1], la, lo) / 1000; if (s > best) { best = s; y = la; x = lo; } }
+        if (best < -1e8) return false; at[0] = y; at[1] = x; return true;
     }
     /** Las formas en que se dice un pueblo: «Castelló de la Plana» → castello plana, castello. */
     private static List<String> norm2(String n) {
@@ -225,16 +242,14 @@ final class V1Dest {
         String said = join(z.words); if (said.length() < 4) return;
         double cy = lat, cx = lon; String rest = said; boolean town = false;
         // ¿ha dicho un pueblo? El que mejor suene al final de la frase: cuanto más largo, grande y cercano, mejor
-        Cursor c = q.rawQuery("SELECT n,y,x,w FROM d WHERE k=2 AND w>=22 AND y BETWEEN " + i5(lat - 1.6) + " AND " + i5(lat + 1.6) + " AND x BETWEEN " + i5(lon - 2) + " AND " + i5(lon + 2), null);
         double bt = 0.90;
-        while (c.moveToNext()) for (String n : norm2(c.getString(0))) {
+        for (Object[] o : towns(q)) if (Math.abs((Double) o[2] - lat) < 1.6 && Math.abs((Double) o[3] - lon) < 2) for (String n : (String[]) o[1]) {
             StringBuilder b = new StringBuilder(); for (String w : n.split(" ")) b.append(fon(w));
             String t = b.toString(); if (t.length() < 4 || t.length() + 3 > said.length()) continue;
             int[] e = new int[1]; double s = 1 - inside(t, said, e) / (2.0 * t.length()); if (s < 0.8) continue;
-            double la = c.getInt(1) / 1e5, lo = c.getInt(2) / 1e5; s += Math.min(10, t.length()) * 0.012 - (said.length() - e[0]) * 0.04 - OfflineMap.distM(lat, lon, la, lo) / 1000 * 0.0009 + c.getInt(3) * 0.002;
+            double la = (Double) o[2], lo = (Double) o[3]; s += Math.min(10, t.length()) * 0.012 - (said.length() - e[0]) * 0.04 - OfflineMap.distM(lat, lon, la, lo) / 1000 * 0.0009 + (Integer) o[4] * 0.002;
             if (s > bt) { bt = s; town = true; cy = la; cx = lo; rest = said.substring(0, Math.max(0, e[0] - t.length())); }
         }
-        c.close();
         double best = 0;
         if (town && rest.length() >= 3) best = around(q, z, rest, cy, cx, 0.09, lat, lon, all, 6, cy, cx);
         if (best < 0.8) around(q, z, town && rest.length() >= 4 ? rest : said, lat, lon, 0.22, lat, lon, all, town ? -4 : 0, town ? cy : lat, town ? cx : lon);
