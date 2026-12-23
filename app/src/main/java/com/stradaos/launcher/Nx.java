@@ -468,7 +468,7 @@ final class Nx {
         final Runnable tap, hold;
         Dial(Context c, float k, boolean mph, Runnable tap, Runnable hold) { super(c, k, false); this.mph = mph; this.tap = tap; this.hold = hold; }
         // qué enseña (ya no es un velocímetro): lo elige el usuario
-        static final int COST = 0, CLOCK = 1, LIMIT = 2, OIL = 3;
+        static final int COST = 0, CLOCK = 1, LIMIT = 2, OIL = 3, SPEED = 4;
         int mode = COST; String big = "––", unit = "", top = "";
         void setInfo(int mode, String big, String unit, String top, float frac) {
             this.mode = mode; this.big = big; this.unit = unit; this.top = top; goal = Math.max(0, Math.min(1, frac)); invalidate();
@@ -492,6 +492,7 @@ final class Nx {
                 else { text(c, "sin", 0, -1, 21, soft, semi(), Paint.Align.CENTER); text(c, "límite", 0, 21, 21, soft, semi(), Paint.Align.CENTER); }
                 return;
             }
+            if (mode == SPEED) { text(c, big, 0, 21, big.length() > 2 ? 62 : 72, ink, bold(), Paint.Align.CENTER); text(c, unit, 0, 44, 18, soft, semi(), Paint.Align.CENTER); return; }
             float z = 50; while (z > 24 && width(big, z, bold()) > 108) z -= 1;
             text(c, top, 0, -24, 17, soft, semi(), Paint.Align.CENTER); text(c, big, 0, 17, z, ink, bold(), Paint.Align.CENTER); text(c, unit, 0, 40, 17, soft, semi(), Paint.Align.CENTER);
         }
@@ -503,7 +504,7 @@ final class Nx {
             val = to(val, goal, dt, 0.28f);
             alarm = to(alarm, over && limit > 0 ? 1 : 0, dt, 0.2f);
             sign = to(sign, limit > 0 ? 1 : 0, dt, 0.12f);
-            boolean ring = mode == COST || mode == OIL; float f = ring ? val : 0;
+            boolean ring = mode == COST || mode == OIL || mode == SPEED; float f = ring ? val : 0;
             if (sweep >= 0) f = Math.max(f, (float) Math.sin(Math.PI * Math.min(1, sweep)));
             float beat = alarm > 0 ? alarm * (0.6f + 0.4f * (float) Math.sin(SystemClock.uptimeMillis() / 160.0)) : 0;
             c.save(); c.translate(DCX, 124);

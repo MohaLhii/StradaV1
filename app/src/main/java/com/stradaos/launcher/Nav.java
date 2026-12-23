@@ -76,6 +76,7 @@ public class Nav {
         public String name, sub;
         public double lat, lon;
         public boolean offline;
+        public double km = -1;
     }
 
     public static class Incident {
@@ -200,6 +201,12 @@ public class Nav {
                 if (app != null) Net.init(app);
                 List<Place> out = null;
                 String err = null;
+                if (app != null && V1Dest.has(app)) {   // LH's Track: destinos de España, sin internet y ordenados por cercanía
+                    out = V1Dest.places(app, q, biasLat, biasLon, 18);
+                    if (hasNetwork(app) && out.size() < 4) try { for (Place p : searchPhoton(app, q, biasLat, biasLon)) { if (!Double.isNaN(biasLat)) p.km = OfflineMap.distM(biasLat, biasLon, p.lat, p.lon) / 1000; if (!dupPlace(out, p)) out.add(p); } } catch (Throwable e) { err = shortErr(e); }
+                    if (!out.isEmpty()) { final List<Place> fo = out; UI.post(new Runnable() { public void run() { cb.onResult(fo, null); } }); return; }
+                    out = null;
+                }
                 boolean tryOfflineFirst = !hasNetwork(app) || LiveMapView.isOffline();
                 if (tryOfflineFirst) {
                     out = searchOfflineMap(q, null, biasLat, biasLon, mph, 10);
@@ -224,6 +231,7 @@ public class Nav {
                     List<Place> off = searchOfflineMap(q, null, biasLat, biasLon, mph, 10);
                     if (off != null && !off.isEmpty()) { out = off; err = null; }
                 }
+                if (out != null && !Double.isNaN(biasLat)) for (Place p : out) if (p.km < 0) p.km = OfflineMap.distM(biasLat, biasLon, p.lat, p.lon) / 1000;
                 final List<Place> fout = out;
                 final String ferr = fout == null ? err : null;
                 UI.post(new Runnable() {
@@ -627,7 +635,7 @@ public class Nav {
     }
 
     public static void announceStart(Context c, Route r) {
-        if (c != null && r != null && !r.steps.isEmpty()) speakStep(c, r.steps.get(0), -1, false);
+        if (c != null && r != null && !r.steps.isEmpty()) { speakStep(c, r.steps.get(0), -1, false); voiceAhead(c, r, 1, false); }
     }
 
     public static void stop() {
@@ -2176,6 +2184,7 @@ public class Nav {
             new Thread(new Runnable() {
                 public void run() { saveActiveFile(app, r); }
             }).start();
+            voiceAhead(app, r, nextStep, mph);
         }
 
         // voz guía según distancia restante al giro
@@ -2371,7 +2380,7 @@ public class Nav {
     }
 
     @SuppressWarnings("deprecation")
-    private static void requestNavFocus(Context c, int approxMs) {
+    static void requestNavFocus(Context c, int approxMs) {
         if (c == null) return;
         try {
             if (duckAm == null) duckAm = (AudioManager) c.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
@@ -2395,6 +2404,26 @@ public class Nav {
     public static void speakRaw(final Context c, final String text) {
         if (c == null || text == null || text.length() == 0) return;
         if (!c.getSharedPreferences("launcher", 0).getBoolean("nav_voice", true)) return;
+        if ("es".equals(I18n.lang)) try { if (V1Voz.speak(c, text)) return; } catch (Throwable e) { Guard.log("Voz: " + e); }   // la voz natural, si está instalada
+        speakSystem(c, text);
+    }
+
+    /** Las frases de los dos próximos pasos, para que la voz natural las tenga hechas antes de que toquen. */
+    private static void voiceAhead(Context c, Route r, int from, boolean mph) {
+        if (c == null || !"es".equals(I18n.lang) || !c.getSharedPreferences("launcher", 0).getBoolean("nav_voice", true)) return;
+        java.util.ArrayList<String> t = new java.util.ArrayList<String>();
+        for (int i = Math.max(0, from); i < Math.min(r.steps.size(), from + 2); i++) {
+            Step st = r.steps.get(i); if (st.instruction == null) continue;
+            String inst = I18n.t(st.instruction); double d = i > 0 ? r.steps.get(i - 1).distM : r.totalDistM;
+            if (d > 750) t.add(I18n.t("En " + (mph ? "un cuarto de milla" : "500 metros")) + ", " + inst);
+            if (d > 240) t.add(I18n.t("En " + (mph ? "500 pies" : "150 metros")) + ", " + inst);
+            t.add(inst);
+        }
+        try { V1Voz.prepare(c, t.toArray(new String[0])); } catch (Throwable ignored) { }
+    }
+
+    /** La voz de Android. */
+    static void speakSystem(final Context c, final String text) {
         final Context app = c.getApplicationContext();
         try {
             if (tts == null || !I18n.lang.equals(ttsLang)) {
@@ -2410,6 +2439,7 @@ public class Nav {
                                         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                                             tts.setLanguage(new Locale(I18n.lang));
                                         }
+                                        if (Build.VERSION.SDK_INT >= 21) VoiceModern.best(tts, hasNetwork(app));   // la menos robótica que tenga
                                         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                                             public void onStart(String utteranceId) { }
                                             public void onDone(String utteranceId) {

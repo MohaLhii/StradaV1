@@ -19,7 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q duckdb
-      - run: cd /tmp && python3 -u $GITHUB_WORKSPACE/.github/datos/destinos.py destinos.db 2>&1 | tee registro.txt
+      - shell: bash
+        run: set -o pipefail; cd /tmp && python3 -u $GITHUB_WORKSPACE/.github/datos/destinos.py destinos.db 2>&1 | tee registro.txt
       - name: Paquetes
         run: |
           set -e; cd /tmp; zip -q -9 LHs-Track-destinos.zip destinos.db; ls -la *.zip

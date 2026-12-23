@@ -188,7 +188,7 @@ final class Az {
         @Override void paint(Canvas c, float w, float h) {
             float dt = dt();
             val = to(val, goal, dt, 0.28f); alarm = to(alarm, over && limit > 0 ? 1 : 0, dt, 0.2f); sign = to(sign, limit > 0 ? 1 : 0, dt, 0.12f);
-            boolean ring = mode == COST || mode == OIL; float f = ring ? val : 0;
+            boolean ring = mode == COST || mode == OIL || mode == SPEED; float f = ring ? val : 0;
             boolean sw = sweep >= 0 && sweep < 1;
             if (sw) f = Math.max(f, (float) Math.sin(Math.PI * sweep));
             float beat = alarm > 0 ? alarm * (0.6f + 0.4f * (float) Math.sin(SystemClock.uptimeMillis() / 160.0)) : 0;
@@ -513,5 +513,170 @@ final class Az {
             if (x >= gx) { int i = Math.min(3, (int) ((y - 4) / ((h - 8) / 4))) * 3 + Math.min(2, (int) ((x - gx) / 134)); return i >= 0 && K[i].length() > 0 ? i : -2; }
             return y > 400 ? x < 4 + sw ? 50 : 51 : -2;
         }
+    }
+
+    // ───────────────────────── piezas comunes a los dos diseños ─────────────────────────
+    static int hot() { return on ? YELLOW : 0xFFE3262E; }
+    static int hotInk() { return on ? COBALT : 0xFFFFFFFF; }
+    /** Azulejo o, en «Salpicadero», placa metálica. */
+    static void slab(Canvas c, float x, float y, float w, float h, int v, boolean l) {
+        if (on) { tile(c, x, y, w, h, v, l, 1); return; }
+        G.setStyle(Paint.Style.FILL); G.setColor(0xFFFFFFFF); G.setShader(new LinearGradient(0, y, 0, y + h, l ? new int[]{0xFFF7F8F9, 0xFFD3D8DD} : new int[]{0xFF2B2F34, 0xFF14161A}, null, Shader.TileMode.CLAMP));
+        R.set(x + 2, y + 2, x + w - 2, y + h - 2); c.drawRoundRect(R, 10, 10, G); G.setShader(null);
+    }
+    static void hotSlab(Canvas c, float x, float y, float w, float h) {
+        slab(c, x, y, w, h, 1, true); G.setShader(null); G.setStyle(Paint.Style.FILL); G.setColor(hot()); R.set(x + 2.5f, y + 2.5f, x + w - 2.5f, y + h - 2.5f); c.drawRoundRect(R, 10, 10, G);
+        G.setColor(0xFFFFFFFF); G.setShader(new LinearGradient(0, y, 0, y + h, new int[]{0x4DFFFFFF, 0x0AFFFFFF, 0x1F000000}, new float[]{0, 0.4f, 1}, Shader.TileMode.CLAMP)); c.drawRoundRect(R, 10, 10, G); G.setShader(null);
+    }
+
+    // ───────────────────────── flechas de las maniobras ─────────────────────────
+    private static final Path T1 = new Path(), T2 = new Path();
+    private static void head(Path h, float x, float y, double deg, float z) {   // punta: triángulo macizo mirando a deg (0 = arriba)
+        double a = Math.toRadians(deg); float ux = (float) Math.sin(a), uy = (float) -Math.cos(a), px = -uy, py = ux;
+        h.moveTo(x + ux * z, y + uy * z); h.lineTo(x + px * z * 0.86f - ux * z * 0.1f, y + py * z * 0.86f - uy * z * 0.1f); h.lineTo(x - px * z * 0.86f - ux * z * 0.1f, y - py * z * 0.86f - uy * z * 0.1f); h.close();
+    }
+    /** Flecha gorda de la maniobra, en una casilla de 100 centrada en (cx, cy). exit: número de salida de la rotonda. */
+    static void turn(Canvas c, int icon, int exit, float cx, float cy, float size, int col, int ghost) {
+        float k = size / 100f; c.save(); c.translate(cx, cy); c.scale(k, k);
+        T1.reset(); T2.reset(); G.setShader(null); G.setStrokeCap(Paint.Cap.ROUND); G.setStrokeJoin(Paint.Join.ROUND); G.setStrokeWidth(14);
+        if (icon == 9) {
+            G.setStyle(Paint.Style.FILL); G.setColor(col); c.drawCircle(0, -10, 28, G); T1.moveTo(-23, 5); T1.lineTo(23, 5); T1.lineTo(0, 42); T1.close(); c.drawPath(T1, G);
+            G.setColor(ghost); for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) if ((i + j) % 2 == 0) c.drawRect(-14 + i * 7, -24 + j * 7, -7 + i * 7, -17 + j * 7, G);
+        } else if (icon == 8) {
+            int e = exit > 0 ? exit : 2; double[] at = {0, 80, 0, -80, -150}; double deg = at[Math.min(4, e)]; float r = 23;
+            G.setStyle(Paint.Style.STROKE); G.setColor(Nx.alpha(col, 0.28f)); c.drawCircle(0, 0, r, G);
+            float sweep = (float) (180 - deg); G.setColor(col); R.set(-r, -r, r, r);   // se entra por abajo y se gira a la izquierda del reloj, como en España
+            c.drawArc(R, 90, -sweep, false, G); c.drawLine(0, 46, 0, r, G);
+            double a = Math.toRadians(deg); float ux = (float) Math.sin(a), uy = (float) -Math.cos(a); c.drawLine(ux * r, uy * r, ux * 34, uy * 34, G);
+            G.setStyle(Paint.Style.FILL); head(T2, ux * 34, uy * 34, deg, 18); c.drawPath(T2, G);
+            if (exit > 0) Nx.text(c, String.valueOf(exit), 0, 10, 28, col, Nx.bold(), Paint.Align.CENTER);
+        } else if (icon == 4) {
+            G.setStyle(Paint.Style.STROKE); G.setColor(col); T1.moveTo(20, 40); T1.lineTo(20, -10); T1.cubicTo(20, -44, -22, -44, -22, -10); T1.lineTo(-22, 8); c.drawPath(T1, G);
+            G.setStyle(Paint.Style.FILL); head(T2, -22, 12, 180, 26); c.drawPath(T2, G);
+        } else {
+            double deg = icon == 0 ? 0 : icon == 1 ? 45 : icon == 2 ? 90 : icon == 3 ? 135 : icon == 5 ? -135 : icon == 6 ? -90 : -45; int d = deg > 0 ? 1 : deg < 0 ? -1 : 0;
+            double a = Math.toRadians(deg); float ux = (float) Math.sin(a), uy = (float) -Math.cos(a), bx = -d * 16, by = icon == 0 ? 0 : Math.abs(deg) == 45 ? 4 : Math.abs(deg) == 90 ? -12 : -18, len = icon == 0 ? 20 : 30;
+            if (d != 0) { G.setStyle(Paint.Style.STROKE); G.setColor(Nx.alpha(col, 0.2f)); c.drawLine(bx, by, bx, -40, G); }   // por donde NO se sigue
+            G.setStyle(Paint.Style.STROKE); G.setColor(col); T1.moveTo(bx, 42); T1.lineTo(bx, by + (d == 0 ? 0 : 14)); if (d != 0) T1.quadTo(bx, by, bx + ux * 14, by + uy * 14); T1.lineTo(bx + ux * len, by + uy * len); c.drawPath(T1, G);
+            G.setStyle(Paint.Style.FILL); head(T2, bx + ux * len, by + uy * len, deg, 24); c.drawPath(T2, G);
+        }
+        G.setStrokeCap(Paint.Cap.BUTT); G.setStrokeJoin(Paint.Join.MITER); G.setStyle(Paint.Style.FILL); c.restore();
+    }
+
+    private static final java.util.regex.Pattern REF = java.util.regex.Pattern.compile("^(AP|A|N|E|[A-Z]{1,3})[- ]?(\\d{1,4})\\b[ ,;·-]*");
+    /** Placa de la carretera con su color de verdad: azul autovía, roja nacional, naranja autonómica. Devuelve lo que ocupa. */
+    static float sign(Canvas c, String ref, float x, float y, float z) {
+        String p = ref.replaceAll("[^A-Z]", ""); boolean auto = p.equals("A") || p.equals("AP") || p.equals("E"), nac = p.equals("N"); float w = Nx.width(ref, z, Nx.bold()) + z * 0.7f, h = z * 1.36f;
+        G.setShader(null); G.setStyle(Paint.Style.FILL); G.setColor(0xFFFFFFFF); R.set(x, y - h, x + w, y); c.drawRoundRect(R, 6, 6, G); G.setColor(auto ? 0xFF1B57B0 : nac ? 0xFFC8202A : 0xFFE07A12); R.set(x + 2, y - h + 2, x + w - 2, y - 2); c.drawRoundRect(R, 4.5f, 4.5f, G);
+        Nx.text(c, ref, x + w / 2, y - h * 0.27f, z, 0xFFFFFFFF, Nx.bold(), Paint.Align.CENTER); return w;
+    }
+
+    // ───────────────────────── cartel de la ruta ─────────────────────────
+    static final class Guide extends Nx.Piece {
+        static final float GH = 146;
+        private final Runnable menu, stop;
+        private int icon = -1, exit, nIcon = -1; private String dist = "", verb = "", street = "", ref = "", next = "", clock = "", left = "", km = "", warn = "", key = ""; private boolean delay; private float near;
+        private int wasIcon, wasExit; private float flip = 1, bar;
+        Guide(Context c, float k, boolean light, Runnable menu, Runnable stop) { super(c, k, light); this.menu = menu; this.stop = stop; }
+        /** near: 0 lejos … 1 encima de la maniobra. */
+        void set(int icon, String text, String street, String dist, float near, int nIcon, String next, String clock, String left, String km, String warn, boolean delay) {
+            java.util.regex.Matcher e = java.util.regex.Pattern.compile("salida (\\d{1,2})").matcher(text); int ex = icon == 8 && e.find() ? Integer.parseInt(e.group(1)) : 0;
+            String st = street == null ? "" : street.trim(), v = text; String r = "";
+            int at = st.length() > 0 ? text.indexOf(st) : -1; if (at > 0) v = text.substring(0, at).trim();
+            java.util.regex.Matcher m = REF.matcher(st); if (m.find()) { r = m.group(1) + "-" + m.group(2); st = st.substring(m.end()).trim(); }
+            if (st.length() == 0 && r.length() == 0) { int cut = text.indexOf(", "); if (cut > 0 && icon == 8) { v = text.substring(0, cut); st = text.substring(cut + 2); } else { st = text; v = ""; } }
+            if (st.length() > 0) st = st.substring(0, 1).toUpperCase(Nx.ES) + st.substring(1);
+            String nk = icon + "|" + ex + "|" + st + "|" + r;
+            if (!nk.equals(key)) { if (key.length() > 0) { wasIcon = this.icon; wasExit = this.exit; flip = 0; } key = nk; }
+            this.icon = icon; exit = ex; verb = v; this.street = st; ref = r; this.dist = dist; this.near = near; this.nIcon = nIcon; this.next = next; this.clock = clock; this.left = left; this.km = km; this.warn = warn; this.delay = delay; invalidate();
+        }
+        @Override void paint(Canvas c, float w, float h) {
+            float dt = dt(); boolean busy = flip < 1; flip = Math.min(1, flip + dt / 0.5f); bar = to(bar, near, dt, 0.3f); if (bar != near) busy = true;
+            pad(c, 6, 6, w - 12, GH - 14, light);
+            // flecha
+            float ax = 8, ay = 8, az = GH - 18, cx = ax + az / 2, cy = ay + az / 2, s = (float) Math.abs(Math.cos(flip * Math.PI)); boolean old = flip < 0.5f;
+            slab(c, ax, ay, az, az, 0, light); c.save(); c.translate(cx, cy); c.scale(Math.max(0.03f, s), 1); c.translate(-cx, -cy); hotSlab(c, ax, ay, az, az); turn(c, old ? wasIcon : icon, old ? wasExit : exit, cx, cy - 2, az * 0.80f, hotInk(), hot()); c.restore();
+            if (bar > 0.01f) { G.setShader(null); G.setStyle(Paint.Style.FILL); G.setColor(Nx.alpha(hotInk(), 0.25f)); R.set(ax + 12, ay + az - 13, ax + az - 12, ay + az - 7); c.drawRoundRect(R, 3, 3, G); G.setColor(hotInk()); R.right = R.left + Math.max(6, (az - 24) * bar); c.drawRoundRect(R, 3, 3, G); }
+            // distancia y calle
+            float x = ax + az, rw = next.length() > 0 ? 128 : 0, mw = w - 8 - x - rw, mh = 78; slab(c, x, ay, mw, mh, 1, light);
+            float in = Nx.ease(flip), dw = Nx.width(dist, 46, Nx.bold()); t(c, dist, x + 18, ay + 57, 46, ink(light), Nx.bold(), Paint.Align.LEFT);
+            float tx = x + 18 + Math.max(dw, 96) + 20, tw = x + mw - 14 - tx; G.setColor(Nx.alpha(ink(light), 0.16f)); c.drawRect(tx - 11, ay + 16, tx - 9, ay + mh - 14, G);
+            c.save(); c.clipRect(tx, ay, tx + tw, ay + mh); float dy = (1 - in) * 26; float sy = verb.length() > 0 ? ay + 62 : ay + 50, sx = tx;
+            if (verb.length() > 0) t(c, Nx.fit(verb, 20, Nx.semi(), tw), tx, ay + 29 + dy, 20, Nx.alpha(soft(light), in), Nx.semi(), Paint.Align.LEFT);
+            if (ref.length() > 0) sx += sign(c, ref, tx, sy + 6 + dy, 22) + 10;
+            float room = tx + tw - sx, z = 32; while (z > 23 && Nx.width(street, z, Nx.bold()) > room) z -= 1; t(c, Nx.fit(street, z, Nx.bold(), room), sx, sy + dy, z, Nx.alpha(ink(light), in), Nx.bold(), Paint.Align.LEFT); c.restore();
+            if (rw > 0) { float nx = w - 8 - rw; slab(c, nx, ay, rw, mh, 2, light); t(c, "luego", nx + rw / 2, ay + 19, 14, soft(light), Nx.semi(), Paint.Align.CENTER); turn(c, nIcon, 0, nx + 32, ay + 48, 44, ink(light), light ? 0xFFFFFFFF : 0xFF1D2C66); t(c, next, nx + 58, ay + 54, next.length() > 5 ? 15 : 18, ink(light), Nx.bold(), Paint.Align.LEFT); }
+            // llegada
+            float by = ay + mh, bh = az - mh, cw = 58, ww = warn.length() > 0 ? Math.min(220, Nx.width(warn, 19, Nx.bold()) + 34) : 0, iw = w - 8 - x - cw - ww; slab(c, x, by, iw, bh, 2, light);
+            float ty = by + bh / 2 + 8, px = x + 18; px += t(c, clock, px, ty, 26, ink(light), Nx.bold(), Paint.Align.LEFT) + 8; px += t(c, "llegada", px, ty, 17, soft(light), Nx.med(), Paint.Align.LEFT) + 24;
+            px += t(c, left, px, ty, 24, delay ? (light ? 0xFFB4541A : 0xFFFFB454) : ink(light), Nx.semi(), Paint.Align.LEFT) + 24; if (px + Nx.width(km, 24, Nx.semi()) < x + iw - 10) t(c, km, px, ty, 24, soft(light), Nx.semi(), Paint.Align.LEFT);
+            if (ww > 0) { float wx = x + iw; slab(c, wx, by, ww, bh, 0, light); G.setShader(null); G.setColor(ALARM); R.set(wx + 3, by + 3, wx + ww - 3, by + bh - 3); c.drawRoundRect(R, 9, 9, G); t(c, warn, wx + ww / 2, ty - 1, 19, 0xFFFFFFFF, Nx.bold(), Paint.Align.CENTER); }
+            slab(c, w - 8 - cw, by, cw, bh, 1, light); if (down == 1) press(c, w - 8 - cw, by, cw, bh, 1); Nx.icon(c, "close", w - 8 - cw / 2, by + bh / 2, 24, ink(light), hot());
+            if (busy) again(); else rest();
+        }
+        @Override int hit(float x, float y) { float w = getWidth() / k; if (y > GH) return -1; return x > w - 74 && y > 84 ? 1 : 0; }
+        @Override void onTap(int z) { if (z == 1) stop.run(); else menu.run(); }
+    }
+
+    // ───────────────────────── ¿a dónde vamos? ─────────────────────────
+    interface Go { void act(int what); void place(Nav.Place p); void hold(Nav.Place p); }
+    static final int A_MIC = 1, A_WRITE = 2, A_HOME = 3, A_WORK = 4, A_CLOSE = 5, A_STOP = 6, A_PACKS = 7;
+    static final class Where extends Nx.Piece {
+        private final Go go; final boolean route; boolean packs;
+        private List<Nav.Place> list = new java.util.ArrayList<Nav.Place>(); private int page, mode; private String head = "¿A dónde vamos?", sub = ""; private float lv, goal, in; private final float[] wave = new float[24]; private int wi; private long tick;
+        static final int IDLE = 0, EAR = 1, THINK = 2;
+        Where(Context c, float k, boolean light, boolean route, Go go) { super(c, k, light); this.go = go; this.route = route; }
+        void state(int m, String head, String sub) { mode = m; this.head = head; this.sub = sub; if (m == EAR) java.util.Arrays.fill(wave, 0); invalidate(); }
+        void list(List<Nav.Place> l) { list = l; page = 0; in = 0; invalidate(); }
+        void level(float v) { goal = v; }
+        private static final float LW = 300, TOP = 84; private int rows(float h) { return Math.max(3, (int) ((h - TOP - 4) / 84)); }
+        private boolean more(float h) { return list.size() > rows(h); }
+        @Override void paint(Canvas c, float w, float h) {
+            if (on) wall(c, w, h, light); else { G.setShader(null); G.setStyle(Paint.Style.FILL); G.setColor(light ? 0xFFB9BFC5 : 0xFF08090B); c.drawRect(0, 0, w, h, G); }
+            float dt = dt(); long now = SystemClock.uptimeMillis(); boolean busy = mode != IDLE; if (in < 1.6f) { in += dt * 2.6f; busy = true; }
+            // el micrófono, grande
+            float mh = 300; if (mode == EAR) hotSlab(c, 4, 4, LW, mh); else slab(c, 4, 4, LW, mh, 0, light); if (mode != EAR) press(c, 4, 4, LW, mh, down == A_MIC ? 1 : 0);
+            float cx = 4 + LW / 2, cy = 4 + 122; lv = to(lv, mode == EAR ? goal : 0, dt, 0.08f);
+            if (mode == EAR) { G.setShader(null); G.setStyle(Paint.Style.STROKE); for (int i = 0; i < 3; i++) { float ph = ((now % 1500) / 1500f + i / 3f) % 1; G.setStrokeWidth(5); G.setColor(Nx.alpha(hotInk(), (1 - ph) * (0.25f + 0.6f * lv))); c.drawCircle(cx, cy, 62 + ph * (22 + 46 * lv), G); } G.setStyle(Paint.Style.FILL); }
+            if (mode == THINK) { G.setShader(null); G.setStyle(Paint.Style.FILL); for (int i = 0; i < 9; i++) { float ph = (float) Math.max(0, Math.sin(now / 160.0 - (i % 3 + i / 3) * 0.8)); slab(c, cx - 66 + (i % 3) * 44, cy - 66 + (i / 3) * 44, 44, 44, i, !light); G.setColor(Nx.alpha(hot(), ph)); R.set(cx - 63 + (i % 3) * 44, cy - 63 + (i / 3) * 44, cx - 25 + (i % 3) * 44, cy - 25 + (i / 3) * 44); c.drawRoundRect(R, 6, 6, G); } }
+            else relief(c, "mic", cx, cy, 132 + 10 * lv, mode == EAR || light, 1);
+            t(c, mode == EAR ? "Escuchando…" : mode == THINK ? "Un momento…" : "Pulsa y di el destino", cx, 4 + 262, mode == IDLE ? 25 : 30, mode == EAR ? hotInk() : ink(light), Nx.bold(), Paint.Align.CENTER);
+            if (mode == EAR) { if (now - tick > 55) { tick = now; wave[wi++ % wave.length] = goal; } G.setColor(hotInk()); for (int i = 0; i < wave.length; i++) { float v = 3 + 20 * wave[(wi + i) % wave.length]; R.set(cx - 118 + i * 10, 282 - v / 2, cx - 112 + i * 10, 282 + v / 2); c.drawRoundRect(R, 3, 3, G); } }
+            // escribir, casa, trabajo
+            String[] ic = {"kbd", "home", "work"}, nm = {"Escribir", "Casa", "Trabajo"}; float y0 = 4 + mh, bh = (h - 8 - mh) / 2;
+            slab(c, 4, y0, LW, bh, 1, light); press(c, 4, y0, LW, bh, down == A_WRITE ? 1 : 0); relief(c, "kbd", 66, y0 + bh / 2, 64, light, 1); t(c, "Escribir", 116, y0 + bh / 2 + 11, 30, ink(light), Nx.bold(), Paint.Align.LEFT);
+            for (int i = 1; i < 3; i++) { float bx = 4 + (i - 1) * LW / 2; slab(c, bx, y0 + bh, LW / 2, bh, i, light); press(c, bx, y0 + bh, LW / 2, bh, down == A_HOME + i - 1 ? 1 : 0); relief(c, ic[i], bx + LW / 4, y0 + bh + bh * 0.40f, 60, light, 1); t(c, nm[i], bx + LW / 4, y0 + 2 * bh - 17, 21, ink(light), Nx.semi(), Paint.Align.CENTER); }
+            // cabecera
+            float x = 8 + LW, rw = w - x - 4, xw = 80, sw = route ? 150 : 0; slab(c, x, 4, rw - xw - sw, 78, 2, light); slab(c, w - 4 - xw, 4, xw, 78, 0, light); press(c, w - 4 - xw, 4, xw, 78, down == A_CLOSE ? 1 : 0); Nx.icon(c, "close", w - 4 - xw / 2, 43, 30, ink(light), hot());
+            if (sw > 0) { slab(c, w - 4 - xw - sw, 4, sw, 78, 1, light); press(c, w - 4 - xw - sw, 4, sw, 78, down == A_STOP ? 1 : 0); t(c, "Quitar ruta", w - 4 - xw - sw / 2, 51, 23, light ? 0xFFB3202A : 0xFFFF8A80, Nx.bold(), Paint.Align.CENTER); }
+            float hw = rw - xw - sw - 40; t(c, Nx.fit(head, 32, Nx.bold(), hw), x + 22, sub.length() > 0 ? 42 : 54, 32, ink(light), Nx.bold(), Paint.Align.LEFT); if (sub.length() > 0) t(c, Nx.fit(sub, 19, Nx.med(), hw), x + 22, 68, 19, soft(light), Nx.med(), Paint.Align.LEFT);
+            // resultados: entran uno detrás de otro
+            int n = rows(h), from = page * n; float rh = (h - TOP - 4) / n, mw = more(h) ? 80 : 0, lw = rw - mw;
+            for (int i = 0; i < n; i++) {
+                float y = TOP + i * rh; int q = from + i;
+                if (q >= list.size()) { slab(c, x, y, lw, rh, i, light); if (packs && q == Math.max(list.size(), n - 1) && i == n - 1) { press(c, x, y, lw, rh, down == A_PACKS ? 1 : 0); t(c, "Instala la voz natural y los destinos de España", x + 22, y + rh / 2 + 1, 23, ink(light), Nx.bold(), Paint.Align.LEFT); t(c, "Para buscar hablando y sin internet. Toca aquí", x + 22, y + rh / 2 + 25, 18, soft(light), Nx.med(), Paint.Align.LEFT); } continue; }
+                Nav.Place p = list.get(q); float a = Nx.ease(Math.max(0, Math.min(1, in - i * 0.11f))), sx = (float) Math.max(0.02, Math.sin(a * Math.PI / 2)); c.save(); c.translate(x + lw / 2, y + rh / 2); c.scale(1, sx); c.translate(-x - lw / 2, -y - rh / 2);
+                slab(c, x, y, lw, rh, i, light); press(c, x, y, lw, rh, down == 100 + i ? 1 : 0); String cat = p.sub == null ? "" : p.sub;
+                relief(c, cat.startsWith("Calle") || cat.startsWith("Pobl") || cat.startsWith("Barrio") ? "nav" : p.km < 0 ? "recent" : "pin", x + 42, y + rh / 2, 44, light, 1);
+                String d = p.km < 0 ? "" : p.km < 1 ? Math.max(10, Math.round(p.km * 100) * 10) + " m" : String.format(Nx.ES, p.km < 10 ? "%.1f km" : "%.0f km", p.km); float dw = d.length() > 0 ? t(c, d, x + lw - 20, y + rh / 2 + 9, 27, ink(light), Nx.bold(), Paint.Align.RIGHT) + 20 : 0, room = lw - 78 - 24 - dw;
+                boolean two = cat.length() > 0; t(c, Nx.fit(p.name, 27, Nx.bold(), room), x + 78, y + rh / 2 + (two ? -2 : 9), 27, ink(light), Nx.bold(), Paint.Align.LEFT); if (two) t(c, Nx.fit(cat, 18, Nx.med(), room), x + 78, y + rh / 2 + 23, 18, soft(light), Nx.med(), Paint.Align.LEFT); c.restore();
+            }
+            if (mw > 0) { float hh = (h - TOP - 4) / 2; int last = (list.size() - 1) / n; for (int i = 0; i < 2; i++) { boolean can = i == 0 ? page > 0 : page < last; slab(c, w - 4 - mw, TOP + i * hh, mw, hh, i, light); press(c, w - 4 - mw, TOP + i * hh, mw, hh, down == 50 + i ? 1 : 0); c.save(); c.rotate(i == 0 ? 90 : -90, w - 4 - mw / 2, TOP + (i + 0.5f) * hh); Nx.icon(c, "back", w - 4 - mw / 2, TOP + (i + 0.5f) * hh, 38, Nx.alpha(ink(light), can ? 1 : 0.25f), hot()); c.restore(); } }
+            if (busy) again(); else rest();
+        }
+        @Override int hit(float x, float y) {
+            float w = getWidth() / k, h = getHeight() / k, bh = (h - 308) / 2;
+            if (x < 6 + LW) return y < 304 ? A_MIC : y < 304 + bh ? A_WRITE : x < 4 + LW / 2 ? A_HOME : A_WORK;
+            if (y < TOP) return x > w - 84 ? A_CLOSE : route && x > w - 234 ? A_STOP : -2;
+            int n = rows(h); if (more(h) && x > w - 84) return y < TOP + (h - TOP - 4) / 2 ? 50 : 51;
+            int i = Math.min(n - 1, (int) ((y - TOP) / ((h - TOP - 4) / n))); return page * n + i < list.size() ? 100 + i : packs && i == n - 1 ? A_PACKS : -2;
+        }
+        @Override void onTap(int z) {
+            int n = rows(getHeight() / k);
+            if (z >= 100) { int q = page * n + z - 100; if (q < list.size()) go.place(list.get(q)); }
+            else if (z == 50 || z == 51) { int p = Math.max(0, Math.min((list.size() - 1) / n, page + (z == 50 ? -1 : 1))); if (p != page) { page = p; in = 0; } invalidate(); }
+            else go.act(z);
+        }
+        @Override boolean onHold(int z) { if (z < 100) return false; int q = page * rows(getHeight() / k) + z - 100; if (q >= list.size()) return false; go.hold(list.get(q)); return true; }
     }
 }

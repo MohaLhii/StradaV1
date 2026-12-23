@@ -1,0 +1,228 @@
+package com.stradaos.launcher;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import java.io.File;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * LH's Track: destinos de España sin internet (comercios, calles con sus portales y pueblos), de la base que se prepara
+ * cada mes con Overture Maps (.github/datos). Aguanta lo que el dictado oye mal: compara cómo suena, no cómo se escribe.
+ */
+final class V1Dest {
+    private V1Dest() { }
+    static final String FILE = "destinos.db";
+    private static final HashSet<String> SMALL = set("de la el del los las y i l d en a les els dels al");
+    private static final HashSet<String> TYPES = set("calle carrer cl c cr avenida avinguda av avda avd plaza placa pl pza paseo passeig ps pg camino cami cmno carretera ctra crta travesia trav tr urbanizacion urb poligono pol partida ronda rambla via");
+    private static HashSet<String> set(String s) { return new HashSet<String>(Arrays.asList(s.split(" "))); }
+
+    private static SQLiteDatabase db;
+    static String date = "";
+    private static File file(Context c) { return new File(MapDownload.folder(c), FILE); }
+    static boolean has(Context c) { return file(c).length() > 1000000; }
+    static synchronized SQLiteDatabase open(Context c) {
+        if (db != null && db.isOpen()) return db;
+        if (!has(c)) return null;
+        try {
+            db = SQLiteDatabase.openDatabase(file(c).getAbsolutePath(), null, SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
+            Cursor q = db.rawQuery("SELECT v FROM info WHERE k='fecha'", null); if (q.moveToFirst()) date = q.getString(0); q.close();
+        } catch (Throwable e) { db = null; }
+        return db;
+    }
+    static synchronized void close() { if (db != null) try { db.close(); } catch (Throwable ignored) { } db = null; date = ""; }
+
+    // ── texto (las mismas reglas que destinos.py) ──
+    static String norm(String t) {
+        t = Normalizer.normalize(t.toLowerCase(Locale.ROOT).replace("·", ""), Normalizer.Form.NFD);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            if (Character.getType(ch) == Character.NON_SPACING_MARK) continue;
+            if (ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9') b.append(ch); else if (b.length() > 0 && b.charAt(b.length() - 1) != ' ') b.append(' ');
+        }
+        return b.toString().trim();
+    }
+    static String fon(String w) {
+        w = w.replace("ph", "f").replace("ny", "n").replace("ll", "y").replace("tx", "x").replace("ch", "x").replace("tz", "s").replace("qu", "k").replace("ck", "k");
+        w = w.replaceAll("c(?=[ei])", "s").replaceAll("g(?=[ei])", "j").replaceAll("gu(?=[ei])", "g");
+        w = w.replace('c', 'k').replace('q', 'k').replace('z', 's').replace('v', 'b').replace('w', 'b').replace("h", "").replace('y', 'i');
+        return w.replaceAll("(.)\\1+", "$1");
+    }
+
+    /** Lo que se busca, ya limpio: «Llévame a la calle Joan Fuster número dos de Alcora» → joan fuster alcora, 2, calle. */
+    static final class Query { String text; List<String> words = new ArrayList<String>(); int num = -1; boolean street; }
+    private static final String[] LEAD = {"llevame a", "llevame al", "llevame hasta", "quiero ir a", "quiero ir al", "vamos a", "vamos al", "ir a", "ir al", "navega a", "navega hasta", "navegar a", "buscame", "busca", "buscar", "encuentra", "pon rumbo a", "como llegar a", "destino", "a", "al"};
+    private static final HashMap<String, Integer> NUM = new HashMap<String, Integer>();
+    static {
+        String[] u = "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve treinta".split(" ");
+        for (int i = 0; i < u.length; i++) NUM.put(u[i], i);
+        String[] d = "cuarenta cincuenta sesenta setenta ochenta noventa".split(" "); for (int i = 0; i < d.length; i++) NUM.put(d[i], 40 + 10 * i);
+        NUM.put("cien", 100); NUM.put("ciento", 100); NUM.put("doscientos", 200); NUM.put("trescientos", 300);
+    }
+    static Query parse(String raw) {
+        Query q = new Query(); String t = norm(raw); boolean cut = true;
+        while (cut) { cut = false; for (String l : LEAD) if (t.startsWith(l + " ") && t.length() > l.length() + 2) { t = t.substring(l.length() + 1); cut = true; break; } }
+        q.text = t;
+        String[] w = t.split(" "); List<String> k = new ArrayList<String>();
+        for (int i = 0; i < w.length; i++) {
+            if (w[i].equals("numero") || w[i].equals("num") || w[i].equals("n")) continue;
+            if (i > 0 && w[i].matches("\\d{1,4}")) { q.num = Integer.parseInt(w[i]); continue; }
+            if (i > 0 && NUM.containsKey(w[i]) && q.num < 0) {   // «quince», «treinta y dos»
+                int n = NUM.get(w[i]); int j = i;
+                while (j + 1 < w.length) { if (w[j + 1].equals("y") && j + 2 < w.length && NUM.containsKey(w[j + 2]) && NUM.get(w[j + 2]) < 10) { n += NUM.get(w[j + 2]); j += 2; } else if (n >= 100 && NUM.containsKey(w[j + 1])) { n += NUM.get(w[j + 1]); j++; } else break; }
+                q.num = n; k.add("#"); i = j; continue;
+            }
+            if (TYPES.contains(w[i]) && w[i].length() > 1) { q.street = true; k.add("~" + w[i]); continue; }
+            k.add(w[i]);
+        }
+        // «calle dos de mayo»: si al quitar el número no queda nombre, el número era el nombre
+        int real = 0; for (String x : k) if (!x.startsWith("~") && !x.equals("#") && !SMALL.contains(x)) real++;
+        if (q.num >= 0 && !q.street && t.matches(".*\\b(dos|tres|cuatro|cinco|siete|once|quince) de [a-z]+.*")) { q.num = -1; real = 0; }
+        if (real == 0) { q.words.clear(); for (String x : w) if (!SMALL.contains(x)) q.words.add(x); if (q.words.isEmpty()) q.words.addAll(Arrays.asList(w)); q.num = -1; return q; }
+        for (String x : k) if (!x.startsWith("~") && !x.equals("#") && !SMALL.contains(x)) q.words.add(x);
+        return q;
+    }
+
+    /** Lo menos que hay que cambiar para encontrar p dentro de t (empezando y acabando donde sea). */
+    static int inside(String p, String t, int[] end) {
+        int n = p.length(), m = t.length(); int[] a = new int[m + 1], b = new int[m + 1];
+        for (int i = 1; i <= n; i++) {
+            b[0] = i; char x = p.charAt(i - 1);
+            for (int j = 1; j <= m; j++) { int s = a[j - 1] + (x == t.charAt(j - 1) ? 0 : near(x, t.charAt(j - 1)) ? 1 : 2), d = Math.min(a[j], b[j - 1]) + (vowel(x) ? 1 : 2); b[j] = Math.min(s, d); }
+            int[] z = a; a = b; b = z;
+        }
+        int best = a[0], e = 0; for (int j = 1; j <= m; j++) if (a[j] < best) { best = a[j]; e = j; }
+        if (end != null) end[0] = e;
+        return best;   // en medios errores
+    }
+    private static boolean vowel(char c) { return "aeiou".indexOf(c) >= 0; }
+    private static boolean near(char a, char b) {
+        if (vowel(a) && vowel(b)) return true;
+        for (String g : new String[]{"bpf", "dt", "kgj", "sx", "mn", "rl", "iy"}) if (g.indexOf(a) >= 0 && g.indexOf(b) >= 0) return true;
+        return false;
+    }
+    static String join(List<String> w) { StringBuilder b = new StringBuilder(); for (String x : w) b.append(fon(x)); return b.toString(); }
+
+    static final class Hit { long id; int k, w, lo; String name, cat, loc, addr; double lat, lon, km, score; boolean fuzzy; }
+
+    /** Puntuación por sonido 0…1 del nombre p (ya en sonidos, con espacios) dentro de la petición q (sonidos, todo junto). */
+    static double sound(String p, String q) {
+        String j = p.replace(" ", ""); if (j.length() < 3) return 0;
+        // el nombre entero dentro de lo dicho, o lo dicho dentro del nombre (nombres largos que nadie dice enteros)
+        double a = 1 - inside(j, q, null) / (2.0 * j.length()), b = 1 - inside(q, j, null) / (2.0 * q.length());
+        double cov = Math.min(1, j.length() / (double) q.length());
+        return Math.max(a * (0.62 + 0.38 * cov), b * (0.75 + 0.25 * Math.min(1, q.length() / (double) j.length())));
+    }
+
+    private static final String COLS = "d.id,d.k,d.n,cat.n,loc.n,d.a,d.y,d.x,d.w,d.lo,d.p";
+    private static final String FROM = " JOIN d ON d.id=f.docid LEFT JOIN loc ON loc.id=d.lo LEFT JOIN cat ON cat.id=d.c ";
+    private static Hit read(Cursor c, double lat, double lon) {
+        Hit h = new Hit(); h.id = c.getLong(0); h.k = c.getInt(1); h.name = c.getString(2); h.cat = c.getString(3); h.loc = c.getString(4); h.addr = c.getString(5);
+        h.lat = c.getInt(6) / 1e5; h.lon = c.getInt(7) / 1e5; h.w = c.getInt(8); h.lo = c.getInt(9); h.km = Double.isNaN(lat) ? 0 : OfflineMap.distM(lat, lon, h.lat, h.lon) / 1000; return h;
+    }
+
+    static ArrayList<Hit> search(Context ctx, String raw, double lat, double lon, int limit) {
+        ArrayList<Hit> out = new ArrayList<Hit>(); SQLiteDatabase q = open(ctx); if (q == null) return out;
+        Query z = parse(raw); if (z.words.isEmpty()) return out;
+        boolean here = !Double.isNaN(lat) && !Double.isNaN(lon);
+        HashMap<Long, Hit> all = new HashMap<Long, Hit>();
+        // 1. las palabras tal cual (la última, aunque esté a medias)
+        StringBuilder m = new StringBuilder(); for (String w : z.words) m.append(w).append(w.length() > 3 ? "* " : " ");
+        String full = "", j = ""; for (String w : z.words) { full += (full.length() > 0 ? " " : "") + w; }
+        Cursor c = null;
+        try {
+            c = q.rawQuery("SELECT " + COLS + " FROM f" + FROM + "WHERE f MATCH ? LIMIT 4000", new String[]{m.toString().trim()});
+            while (c.moveToNext()) {
+                Hit h = read(c, lat, lon); String nn = norm(h.name), nl = h.loc != null ? norm(h.loc) : "";
+                int in = 0; for (String w : z.words) if ((" " + nn).contains(" " + w)) in++;
+                if (in == 0) continue;   // solo coincide el pueblo
+                String bare = strip(nn);
+                h.score = 60 + 25.0 * in / z.words.size() + (bare.equals(full) || nn.equals(z.text) ? 18 : bare.startsWith(full) ? 9 : 0) - Math.min(12, Math.max(0, bare.length() - full.length()) * 0.35);
+                if (in < z.words.size() && nl.length() > 0) h.score += 18;   // dijo también el pueblo
+                rank(h, z, here); all.put(h.id, h);
+            }
+        } catch (Throwable ignored) { } finally { if (c != null) c.close(); }
+        // 2. por cómo suena, alrededor (o alrededor del pueblo que haya dicho)
+        int good = 0; for (Hit h : all.values()) if (h.km < 40) good++;
+        if (here && good < 3) try { sounds(q, z, lat, lon, all); } catch (Throwable ignored) { }
+        out.addAll(all.values());
+        Collections.sort(out, new Comparator<Hit>() { public int compare(Hit a, Hit b) { return Double.compare(b.score, a.score); } });
+        // sin repetidos (mismo nombre a menos de 150 m) y los buenos, de cerca a lejos
+        ArrayList<Hit> r = new ArrayList<Hit>();
+        for (Hit h : out) {
+            boolean dup = false; for (Hit o : r) if (OfflineMap.distM(o.lat, o.lon, h.lat, h.lon) < 150 && (norm(o.name).contains(norm(h.name)) || norm(h.name).contains(norm(o.name)))) { dup = true; break; }
+            if (!dup) r.add(h); if (r.size() >= limit) break;
+        }
+        if (!r.isEmpty()) { double top = r.get(0).score; ArrayList<Hit> f = new ArrayList<Hit>(); for (Hit h : r) if (h.score > top - 26) f.add(h); r = f; }
+        if (z.num > 0) for (Hit h : r) if (h.k == 1) number(q, h, z.num);
+        return r;
+    }
+    private static String strip(String n) { StringBuilder b = new StringBuilder(); for (String w : n.split(" ")) if (!SMALL.contains(w) && !TYPES.contains(w)) b.append(b.length() > 0 ? " " : "").append(w); return b.length() > 0 ? b.toString() : n; }
+    private static void rank(Hit h, Query z, boolean here) {
+        if (here) h.score -= Math.min(34, 7.5 * Math.log(1 + h.km / 2.5));
+        h.score += h.w * 0.3;
+        if (z.street || z.num > 0) h.score += h.k == 1 ? 14 : -4;
+    }
+
+    private static void sounds(SQLiteDatabase q, Query z, double lat, double lon, HashMap<Long, Hit> all) {
+        String said = join(z.words); if (said.length() < 4) return;
+        double cy = lat, cx = lon; int town = 0; String rest = said;
+        // ¿ha dicho un pueblo? El que mejor suene entre los de unos 100 km, mirando el final de la frase
+        Cursor c = q.rawQuery("SELECT n,y,x,w FROM d WHERE k=2 AND w>=22 AND y BETWEEN ? AND ? AND x BETWEEN ? AND ?", new String[]{i5(lat - 1.0), i5(lat + 1.0), i5(lon - 1.3), i5(lon + 1.3)});
+        double bt = 0.86; String tn = null;
+        while (c.moveToNext()) {
+            StringBuilder b = new StringBuilder(); for (String w : norm(c.getString(0)).split(" ")) if (!SMALL.contains(w)) b.append(fon(w));
+            String t = b.toString(); if (t.length() < 4 || t.length() + 3 > said.length()) continue;
+            int[] e = new int[1]; double s = 1 - inside(t, said, e) / (2.0 * t.length()) - (e[0] < said.length() - 1 ? 0.12 : 0);
+            if (s > bt) { bt = s; tn = c.getString(0); cy = c.getInt(1) / 1e5; cx = c.getInt(2) / 1e5; rest = said.substring(0, Math.max(0, e[0] - t.length())); }
+        }
+        c.close();
+        if (tn != null && rest.length() < 3) return;
+        double ry = tn != null ? 0.06 : 0.22, rx = ry * 1.3; StringBuilder in = new StringBuilder();
+        for (double y = cy - ry; y <= cy + ry + 0.049; y += 0.05) for (double x = cx - rx; x <= cx + rx + 0.049; x += 0.05) in.append(in.length() > 0 ? "," : "").append((int) ((y + 90) / .05) * 10000 + (int) ((x + 180) / .05));
+        c = q.rawQuery("SELECT id,p FROM d WHERE cell IN(" + in + ")", null);
+        ArrayList<double[]> best = new ArrayList<double[]>(); double floor = 0.70;
+        while (c.moveToNext()) { double s = sound(c.getString(1), rest); if (s > floor) best.add(new double[]{c.getLong(0), s}); }
+        c.close();
+        Collections.sort(best, new Comparator<double[]>() { public int compare(double[] a, double[] b) { return Double.compare(b[1], a[1]); } });
+        for (int i = 0; i < Math.min(60, best.size()); i++) {
+            long id = (long) best.get(i)[0]; if (all.containsKey(id)) continue;
+            c = q.rawQuery("SELECT " + COLS + " FROM d LEFT JOIN loc ON loc.id=d.lo LEFT JOIN cat ON cat.id=d.c WHERE d.id=" + id, null);
+            if (c.moveToFirst()) { Hit h = read(c, lat, lon); h.fuzzy = true; h.score = 100 * best.get(i)[1] - 8; rank(h, z, true); all.put(id, h); }
+            c.close();
+        }
+    }
+    private static String i5(double v) { return String.valueOf(Math.round(v * 1e5)); }
+
+    /** Pone el punto en el portal pedido o en el más cercano que haya. */
+    private static void number(SQLiteDatabase q, Hit h, int num) {
+        Cursor c = q.rawQuery("SELECT b FROM num WHERE id=" + h.id, null);
+        try {
+            if (!c.moveToFirst()) return;
+            byte[] b = c.getBlob(0); int[] p = {0}; long n = 0, y = Math.round(h.lat * 1e5), x = Math.round(h.lon * 1e5), bn = -1, by = 0, bx = 0;
+            while (p[0] < b.length) { n += vi(b, p); y += vi(b, p); x += vi(b, p); if (n > 0 && (bn < 0 || Math.abs(n - num) + (((n ^ num) & 1) != 0 ? 3 : 0) < Math.abs(bn - num) + (((bn ^ num) & 1) != 0 ? 3 : 0))) { bn = n; by = y; bx = x; } }
+            if (bn > 0 && Math.abs(bn - num) <= 12) { h.lat = by / 1e5; h.lon = bx / 1e5; h.name += ", " + bn; }
+        } catch (Throwable ignored) { } finally { c.close(); }
+    }
+    static long vi(byte[] b, int[] p) { long v = 0; int s = 0; while (true) { int x = b[p[0]++]; v |= (long) (x & 127) << s; if (x >= 0) break; s += 7; } return (v >>> 1) ^ -(v & 1); }
+
+    static List<Nav.Place> places(Context c, String text, double lat, double lon, int limit) {
+        List<Nav.Place> r = new ArrayList<Nav.Place>();
+        for (Hit h : search(c, text, lat, lon, limit)) {
+            Nav.Place p = new Nav.Place(); p.name = h.name; p.lat = h.lat; p.lon = h.lon; p.offline = true;
+            StringBuilder s = new StringBuilder(h.cat != null ? h.cat : ""); if (h.addr != null && h.addr.length() > 0) s.append(" · ").append(h.addr); if (h.loc != null) s.append(" · ").append(h.loc);
+            p.sub = s.toString(); p.km = Double.isNaN(lat) ? -1 : h.km; r.add(p);
+        }
+        return r;
+    }
+}

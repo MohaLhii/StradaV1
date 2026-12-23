@@ -39,6 +39,12 @@ def icons():
     d['moon'] = (soft(C(11, 13, 9.4).difference(C(15.6, 8.8, 7.8)), .4), C(17.8, 7.4, 2.3))
     half = C(12, 12, 9.8).intersection(box(0, 0, 11.3, 24)); d['daynight'] = (half.buffer(-.4).buffer(.4), C(12, 12, 9.8).intersection(box(12.7, 0, 24, 24)).buffer(-.4).buffer(.4))
     d['phone'] = (rr(5.5, 1.5, 18.5, 22.5, 3).difference(rr(8, 4.4, 16, 16.6, .8)), C(12, 19.4, 1.3))
+    d['mic'] = (unary_union([arc(12, 10.6, 7.6, 10, 170, 2.6), st([(12, 18.2), (12, 21.4)], 2.6), st([(7.6, 21.6), (16.4, 21.6)], 2.6)]), rr(8, 1.4, 16, 14.8, 4))
+    keys = [rr(4.4 + i * 4.1, 7.4 + j * 3.8, 7.2 + i * 4.1, 10 + j * 3.8, .5) for i in range(4) for j in range(2)]
+    d['kbd'] = (rr(1.4, 4.4, 22.6, 19.8, 2.4).difference(rr(3.2, 6.2, 20.8, 18, 1)), unary_union(keys))
+    d['work'] = (rr(1.8, 7, 22.2, 20.6, 2).difference(rr(1, 12.6, 23, 13.8, 0)).union(rr(7.6, 2.6, 16.4, 9, 1.6).difference(rr(9.8, 4.8, 14.2, 10, .4))), rr(10, 11, 14, 15.6, .8))
+    pin = unary_union([C(12, 9, 7.4), soft(Polygon([(5.6, 12.4), (18.4, 12.4), (12, 22.8)]), .5)]); d['pin'] = (pin.difference(C(12, 9, 4)), C(12, 9, 2.9))
+    d['recent'] = (C(12, 12, 10).difference(C(12, 12, 7.2)), unary_union([st([(12, 7.2), (12, 12.4)], 2.4), st([(12, 12.4), (15.4, 14.4)], 2.4)]))
     d['app'] = (C(12, 12, 9.8).difference(C(12, 12, 6.6)), C(12, 12, 4))
     return d
 

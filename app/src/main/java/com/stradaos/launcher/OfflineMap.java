@@ -741,12 +741,12 @@ public class OfflineMap {
         Palette p = paletteBase(light, bright, style);
         if (light) {
             p.road = new int[]{0xFFF7DADA, 0xFFF5D2D2, 0xFFF3C9C9, 0xFFF0BEBE, 0xFFF0BEBE, 0xFFF0BEBE,
-                    0xFFEAA3A3, 0xFFE28484, 0xFFD86060, 0xFFC63C3E, 0xFFA8202B};
+                    0xFFEAA3A3, 0xFFE28484, 0xFFD86060, 0xFFC63C3E, 0xFF1F63B8};   // autovías y autopistas en azul, como en España
             p.casing = 0xFFC9A3A3;
             p.text = 0xFF17181C; p.halo = 0xFFFFFFFF;
         } else {
             p.road = new int[]{0xFF4A2C31, 0xFF52303A, 0xFF5A3338, 0xFF66363C, 0xFF66363C, 0xFF66363C,
-                    0xFF7E3840, 0xFF983A42, 0xFFB03A42, 0xFFC63C42, 0xFFDA4246};
+                    0xFF7E3840, 0xFF983A42, 0xFFB03A42, 0xFFC63C42, 0xFF2E72D2};
             p.text = 0xFFFFFFFF; p.halo = 0xF5000000;
         }
         p.minor = p.road[0];

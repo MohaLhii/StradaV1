@@ -20,3 +20,5 @@ keystore.properties
 .DS_Store
 Thumbs.db
 app/src/main/assets/v1/radares.csv
+app/libs/
+app/src/main/jniLibs/

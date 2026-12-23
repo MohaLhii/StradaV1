@@ -8,9 +8,9 @@ print('versión', REL, flush=True)
 S = f's3://overturemaps-us-west-2/release/{REL}'
 d = duckdb.connect(); d.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2'; SET preserve_insertion_order=false;")
 BB = "((bbox.xmin BETWEEN -9.6 AND 4.6 AND bbox.ymin BETWEEN 35.1 AND 43.9) OR (bbox.xmin BETWEEN -18.3 AND -13.3 AND bbox.ymin BETWEEN 27.5 AND 29.5))"
-t = time.time()
+T0 = time.time()
 def lap(x):
-    global t; print(f'{x}: {time.time()-t:.0f} s', flush=True); t = time.time()
+    global T0; print(f'{x}: {time.time()-T0:.0f} s', flush=True); T0 = time.time()
 d.execute(f"""CREATE TABLE p AS SELECT names.primary n, taxonomy.primary c, confidence q, operating_status st, addresses[1].freeform a, addresses[1].locality l, addresses[1].region r, ST_X(geometry) x, ST_Y(geometry) y
  FROM read_parquet('{S}/theme=places/type=place/*') WHERE {BB} AND addresses[1].country='ES' AND names.primary IS NOT NULL"""); lap('lugares')
 d.execute(f"""CREATE TABLE a AS SELECT street s, number n, postal_city pc, address_levels al, postcode cp, ST_X(geometry) x, ST_Y(geometry) y FROM read_parquet('{S}/theme=addresses/type=address/*') WHERE country='ES' AND {BB}"""); lap('portales')

@@ -704,6 +704,7 @@ public class Main extends Activity {
 
     /** Android 6+: respuesta a la solicitud de permisos. */
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == REQ_MIC || req == REQ_MIC + 1) { if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) { if (req == REQ_MIC) nxTalk(); else nxPacks(); } else toast("Sin ese permiso no se puede"); return; }
         if (req == ObdDialogs.REQ_BT_SCAN) {
             obdDialogs().onPermission(res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
             return;
@@ -1024,6 +1025,9 @@ public class Main extends Activity {
                 else if ("nx-noche".equals(v) || "nx-dia".equals(v)) { prefs.edit().putString("v1_daynight", "nx-dia".equals(v) ? "day" : "night").apply(); themeForce = true; nxPre = nxShot(); applyTheme(); nxFade(); }
                 else if ("nx-surtidor".equals(v)) v1RefuelDialog(520);
                 else if ("nx-arranque".equals(v)) nxMosaic(null, new Runnable() { public void run() { } });
+                else if (v.startsWith("nx-donde")) { nxWhereOpen(false); final String q = v.length() > 9 ? v.substring(9).replace('_', ' ') : null; if (q != null) h.postDelayed(new Runnable() { public void run() { if (q.startsWith("/")) nxTalk(q); else nxFind(q); } }, 900); }
+                else if ("nx-paquetes".equals(v)) { nxPackGo(V1Voz.has(this) ? 1 : 0); }
+                else if (v.startsWith("nx-voz:")) { V1Voz.speak(this, v.substring(7).replace('_', ' ')); }
                 else if (v.startsWith("nx-pieza:")) { prefs.edit().putString("v1_dial", v.substring(9)).apply(); nxDialInfo(); }
                 else if (v.startsWith("nx-diseno:")) { prefs.edit().putString("v1_diseno", v.substring(10)).apply(); applyAccent(); rebuild(); }
                 else if ("nx-viajes".equals(v)) {   // historial inventado, solo para capturas
@@ -1582,7 +1586,7 @@ public class Main extends Activity {
      */
     private float speedFix(float v) {
         if (v < 1) return v;
-        String o = prefs.getString("speed_offset", "0").trim();
+        String o = prefs.getString("speed_offset", "+4").trim();
         try {
             if (o.endsWith("%")) v *= 1f + Float.parseFloat(o.substring(0, o.length() - 1).replace("+", "")) / 100f;
             else v += Float.parseFloat(o.replace("+", ""));
@@ -4351,6 +4355,7 @@ public class Main extends Activity {
             }
         }
         v1NavExtras(r, mph);
+        nxGuideSet(r, st, mph);
         String stepTxt = st != null && st.instruction != null ? I18n.t(st.instruction) : (r.destName != null ? r.destName : "");
         if (Nav.rerouting) {
             if (navDistTv != null) navDistTv.setText(I18n.t("Recalculando…"));
@@ -7914,7 +7919,7 @@ public class Main extends Activity {
         // consola con las teclas
         List<Nx.Key> keys = new ArrayList<Nx.Key>();
         keys.add(new Nx.Key("nav", "Navegar", null, new Runnable() { public void run() { if (winReady()) winToggle(); else openNavApp(); } },
-            new Runnable() { public void run() { pickFor("nav_app", "Navegación"); } }));
+            new Runnable() { public void run() { nxWhereOpen(true); } }));   // mantener pulsado: decir el destino
         if (!noDock) for (int i = 0; i < dockCount; i++) {
             final int n = i; final String t = dockTarget(i);
             if ("fn:apps".equals(t) || "fn:settings".equals(t) || "fn:nav".equals(t) || "fn:music".equals(t)) continue;
@@ -8093,9 +8098,10 @@ public class Main extends Activity {
     }
 
     // ── la pieza grande: gasto del viaje, reloj de agujas, límite de la vía o aceite (mantener pulsada para cambiar) ──
-    static final String[] NX_DIAL = {"gasto", "reloj", "limite", "aceite"};
-    static final String[] NX_DIAL_N = {"D1  Gasto del viaje", "D2  Reloj de agujas", "D3  Límite de la vía", "D4  Cambio de aceite"};
+    static final String[] NX_DIAL = {"gasto", "reloj", "limite", "aceite", "velocidad"};
+    static final String[] NX_DIAL_N = {"D1  Gasto del viaje", "D2  Reloj de agujas", "D3  Límite de la vía", "D4  Cambio de aceite", "D5  Velocidad"};
     private int nxDialMode() { String v = prefs.getString("v1_dial", "gasto"); for (int i = 0; i < NX_DIAL.length; i++) if (NX_DIAL[i].equals(v)) return i; return 0; }
+    private float nxSpeed; private boolean nxSpeedOk;
     private void nxDialPick() {
         new TB(this, dlg()).setTitle("Qué enseña esta pieza").setItems(NX_DIAL_N, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
             prefs.edit().putString("v1_dial", NX_DIAL[w]).apply(); nxDialInfo(); if (settingsView != null) showSettings(settingsCat);
@@ -8112,7 +8118,8 @@ public class Main extends Activity {
             long t0 = prefs.getLong("v1_trip_t0", 0); float km = t0 > 0 ? v1TripKm(prefs.getFloat("v1_trip_m", 0) / 1000f) : 0, l = v1ts != null ? v1ts.aveL100() : Float.NaN;
             long min = t0 > 0 ? Math.max(0, (prefs.getLong("v1_trip_last", t0) - t0) / 60000) : 0;
             nxDial.setInfo(m, String.format(Nx.ES, "%.2f €", km * (Float.isNaN(l) ? v1L100() : l) / 100f * v1Price()), Nx.TripView.dur(min), "Este viaje", min >= 60 ? 1 : min / 60f);
-        } else nxDial.setInfo(m, "", "", "", 0);
+        } else if (m == Nx.Dial.SPEED) nxDial.setInfo(m, nxSpeedOk ? String.valueOf(Math.round(nxSpeed)) : "––", useMph() ? "mph" : "km/h", "", nxSpeed / (useMph() ? 130 : 200));
+        else nxDial.setInfo(m, "", "", "", 0);
     }
 
     private void nxClockText() {
@@ -8152,7 +8159,7 @@ public class Main extends Activity {
         h.removeCallbacks(nxAuto);
         final View v = nxSheet;
         if (v == null) return;
-        nxSheet = null; nxDeck = null; nxList = null;
+        nxSheet = null; nxDeck = null; nxList = null; nxWhere = null;
         v.animate().translationY(root.getHeight()).setDuration(260).setInterpolator(new android.view.animation.AccelerateInterpolator(1.6f))
             .withEndAction(new Runnable() { public void run() { root.removeView(v); } }).start();
     }
@@ -9068,7 +9075,141 @@ public class Main extends Activity {
     }
 
     /** Arriba a la izquierda de lo libre: la guía (verde) con el tiempo debajo o, sin ruta, «Ir a…». */
+    private Az.Guide nxGuide;
+    /** Cartel de la ruta de los diseños nuevos: todo en una pieza dibujada, y debajo los carriles si los hay. */
+    private void nxBuildGuide() {
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setClipChildren(false);
+        nxGuide = new Az.Guide(this, s, LIGHT, new Runnable() { public void run() { openNavMenu(); } }, new Runnable() { public void run() { stopInternalNav(); } });
+        box.addView(nxGuide, new LinearLayout.LayoutParams(-1, (int) (Az.Guide.GH * s)));
+        navLaneView = new Nav.LaneStripView(this); navLaneView.setColors(Az.ink(LIGHT), Nx.alpha(Az.ink(LIGHT), 0.35f), Nx.alpha(Az.hot(), 0.55f));
+        FrameLayout lanes = crGlass(12); lanes.addView(navLaneView, new FrameLayout.LayoutParams(-1, (int) (46 * s), Gravity.CENTER));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (360 * s), (int) (56 * s)); lp.gravity = Gravity.CENTER_HORIZONTAL; box.addView(lanes, lp);
+        navLaneBox = lanes; lanes.setVisibility(View.GONE);
+        navTurnIc = null; navDistTv = null; navStepTv = null; navEtaTv = null; camBadgeTv = null; v1NextBox = null; speedSignTv = null;
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams((int) ((Az.on ? crNavW - Az.W : crNavW) * s), -2); blp.gravity = Gravity.TOP | Gravity.LEFT;
+        board.addView(box, blp); box.setVisibility(View.GONE); navHud = box; crNavBox = box;
+    }
+    private void nxGuideSet(Nav.Route r, Nav.Step st, boolean mph) {
+        if (nxGuide == null || r == null) return;
+        String txt = st != null && st.instruction != null ? I18n.t(st.instruction) : r.destName != null ? r.destName : "", street = st != null ? st.street : "", dist = Nav.fmtStepDist(Nav.distToStepM, mph), next = "", warn = "";
+        int icon = st != null ? st.icon : 0, ni = 0;
+        if (Nav.rerouting) { dist = "…"; txt = "Recalculando la ruta"; street = ""; }
+        else if (Nav.offlineOffRoute) { dist = Nav.fmtStepDist(Nav.offRouteM, mph); txt = "Sin conexión, vuelve a la ruta"; street = ""; }
+        int i = Nav.curStepIdx;
+        if (r.steps.size() > i + 1 && r.stepPtIdx != null && r.stepPtIdx.length > i + 1 && r.cumDistM != null) { ni = r.steps.get(i + 1).icon; next = Nav.fmtStepDist(Math.max(0, r.cumDistM[r.stepPtIdx[i + 1]] - r.cumDistM[r.stepPtIdx[i]]), mph); }
+        RoadInfo.Poi a = RoadInfo.current();
+        if (a != null && a.type == RoadInfo.CAM && RoadInfo.alertDist <= 1000) warn = "Radar" + (a.sp > 0 ? " " + a.sp : "") + " · " + Nav.fmtStepDist(RoadInfo.alertDist, mph);
+        else if (Nav.nearbyCamera != null && Nav.nearbyCameraDistM >= 0 && Nav.nearbyCameraDistM <= 1000) warn = "Radar · " + Nav.fmtStepDist(Nav.nearbyCameraDistM, mph);
+        long min = Math.max(1, Math.round(Nav.remDurS / 60.0)); int late = (int) Math.round(Nav.trafficDelayS / 60.0);
+        nxGuide.set(icon, txt, street, dist, (float) Math.max(0, Math.min(1, 1 - Nav.distToStepM / 500)), ni, next, Nav.fmtClockEta(this, Nav.remDurS), (min >= 60 ? min / 60 + " h " + min % 60 + " min" : min + " min") + (late >= 2 ? " (+" + late + ")" : ""), Nav.fmtStepDist(Nav.remDistM, mph), warn, late >= 2);
+    }
+
+    // ── ¿a dónde vamos?: hablando, escribiendo o de los últimos ──
+    private Az.Where nxWhere;
+    private static final int REQ_MIC = 7431;
+    private void nxWhereOpen(boolean talk) {
+        if (!prefs.getBoolean("map_live", true)) prefs.edit().putBoolean("map_live", true).apply();
+        Nx.fonts(this);
+        final Az.Where v = new Az.Where(this, s, LIGHT, Nav.active != null, new Az.Go() {
+            public void act(int w) {
+                if (w == Az.A_CLOSE) { V1Voz.enough(); nxClose(); }
+                else if (w == Az.A_MIC) nxTalk();
+                else if (w == Az.A_WRITE) nxWrite();
+                else if (w == Az.A_STOP) { nxClose(); stopInternalNav(); }
+                else if (w == Az.A_PACKS) nxPacks();
+                else { String k = w == Az.A_HOME ? "nav_home" : "nav_work", l = w == Az.A_HOME ? "Casa" : "Trabajo"; Nav.Place p = Nav.savedPlace(Main.this, k); if (p != null) place(p); else nxNoPlace(l); }
+            }
+            public void place(Nav.Place p) { V1Voz.enough(); nxClose(); startInternalNav(p); }
+            public void hold(Nav.Place p) { openPlaceOptions(p); }
+        });
+        v.packs = !V1Voz.has(this) || !V1Dest.has(this);
+        List<Nav.Place> l = new ArrayList<Nav.Place>(); for (List<Nav.Place> x : new List[]{Nav.favorites(this), Nav.recents(this)}) if (x != null) for (Nav.Place p : x) { boolean d = false; for (Nav.Place o : l) if (Math.abs(o.lat - p.lat) < 1e-4 && Math.abs(o.lon - p.lon) < 1e-4) d = true; if (!d) { p.km = -1; l.add(p); } }
+        v.list(l); v.state(Az.Where.IDLE, "¿A dónde vamos?", l.isEmpty() ? "Pulsa el micrófono y dilo: un sitio, una calle con su número o un pueblo" : "Tus favoritos y últimos destinos");
+        nxOpen(v); nxWhere = v;
+        if (talk) h.postDelayed(new Runnable() { public void run() { if (nxWhere == v) nxTalk(); } }, 500);
+    }
+    private void nxNoPlace(String l) { toast("Aún no has guardado «" + l + "». Busca la dirección, mantenla pulsada y elige «Guardar como " + l + "»"); }
+    private void nxTalk() { nxTalk(null); }
+    private void nxTalk(String wav) {
+        final Az.Where v = nxWhere; if (v == null) return;
+        if (!V1Voz.hasAsr(this)) { if (android.speech.SpeechRecognizer.isRecognitionAvailable(this)) nxTalkSystem(v); else nxPacks(); return; }
+        if (wav == null && SDK >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_MIC); return; }
+        if (v1music != null && v1music.playing) v1music.toggle();
+        Nav.requestNavFocus(this, 12000);
+        v.state(Az.Where.EAR, "Di tu destino", "Un sitio, una calle con su número o un pueblo");
+        V1Voz.listen(this, wav, new V1Voz.Ear() {
+            public void level(float x) { v.level(x); }
+            public void thinking() { v.state(Az.Where.THINK, "Un momento…", ""); }
+            public void text(String t) { Nav.abandonNavFocus(); if (nxWhere == v) nxFind(t); }
+            public void fail(String w) { Nav.abandonNavFocus(); v.state(Az.Where.IDLE, w, "Pulsa el micrófono para repetir, o escríbelo"); }
+        });
+    }
+    /** Sin el paquete de dictado: el reconocimiento de voz que tenga la pantalla (Google). */
+    private void nxTalkSystem(final Az.Where v) {
+        if (SDK >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_MIC); return; }
+        final android.speech.SpeechRecognizer r = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+        v.state(Az.Where.EAR, "Di tu destino", "Un sitio, una calle con su número o un pueblo");
+        r.setRecognitionListener(new android.speech.RecognitionListener() {
+            public void onRmsChanged(float x) { v.level(Math.max(0, Math.min(1, x / 10f))); } public void onEndOfSpeech() { v.state(Az.Where.THINK, "Un momento…", ""); }
+            public void onError(int e) { v.state(Az.Where.IDLE, "No te he entendido", "Pulsa el micrófono para repetir, o escríbelo"); r.destroy(); }
+            public void onResults(Bundle b) { ArrayList<String> l = b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION); r.destroy(); if (l == null || l.isEmpty()) onError(0); else if (nxWhere == v) nxFind(l.get(0)); }
+            public void onReadyForSpeech(Bundle b) { } public void onBeginningOfSpeech() { } public void onBufferReceived(byte[] b) { } public void onPartialResults(Bundle b) { } public void onEvent(int a, Bundle b) { }
+        });
+        r.startListening(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "es-ES").putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, "web_search"));
+    }
+    private void nxWrite() {
+        final android.widget.EditText et = field(); et.setSingleLine(true); et.setHint("Mercadona Alcora, calle Mayor 12 Onda…"); et.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        final android.app.AlertDialog[] d = new android.app.AlertDialog[1];
+        et.setOnEditorActionListener(new TextView.OnEditorActionListener() { public boolean onEditorAction(TextView x, int a, KeyEvent e) { if (d[0] != null) d[0].dismiss(); nxFind(et.getText().toString()); return true; } });
+        d[0] = new TB(this, dlg()).setTitle("Escribe el destino").setView(et).setPositiveButton("Buscar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) { nxFind(et.getText().toString()); } })
+            .setNegativeButton("Más opciones", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) { nxClose(); openNavSearch(false); } }).show();
+    }
+    private void nxFind(final String t) {
+        final Az.Where v = nxWhere; if (v == null || t.trim().length() == 0) return;
+        if (Double.isNaN(wLat) || Double.isNaN(wLon)) seedLastLocation();
+        v.state(Az.Where.THINK, "«" + t.trim() + "»", "Buscando cerca de ti…");
+        Nav.search(this, t, wLat, wLon, useMph(), new Nav.SearchCb() { public void onResult(List<Nav.Place> l, String e) {
+            if (nxWhere != v) return;
+            if (l == null || l.isEmpty()) { v.list(new ArrayList<Nav.Place>()); v.state(Az.Where.IDLE, "«" + t.trim() + "»", e != null ? "No se ha podido buscar: " + e : "No encuentro nada con ese nombre. Prueba a decir también el pueblo"); return; }
+            v.list(l); v.state(Az.Where.IDLE, "«" + t.trim() + "»", l.size() == 1 ? "Un sitio. Tócalo para ir" : l.size() + " sitios. Toca el tuyo para ir");
+        } });
+    }
+
+    // ── paquetes: voz natural y destinos ──
+    private void nxPacks() {
+        if (V1Packs.busy >= 0) { toast(V1Packs.status); return; }
+        final boolean a = V1Voz.has(this), b = V1Dest.has(this); final int i = !a ? 0 : 1; final java.io.File f = V1Packs.local(this, i);
+        if (SDK >= 23 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_MIC + 1); return; }
+        new TB(this, dlg()).setTitle(a && b ? "Actualizar los destinos" : V1Packs.NAME[i])
+            .setMessage((i == 0 ? "La voz que guía la ruta y el dictado para buscar hablando. Funcionan dentro de la pantalla, sin internet." : "Comercios, calles con sus portales y pueblos de toda España, para buscar sin internet. Se renuevan cada mes.")
+                + (f != null ? "\n\nHe encontrado el archivo ya copiado: se instala desde ahí." : "\n\nSe descarga con internet; mejor con Wi-Fi. También puedes copiar «LHs-Track-" + V1Packs.ID[i] + ".zip» a un USB o a Download, sin descomprimir."))
+            .setPositiveButton(f != null ? "Instalar" : "Descargar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { nxPackGo(i); } }).setNegativeButton("Ahora no", null).show();
+    }
+    private void nxPackGo(final int i) {
+        toast("Puedes seguir usando la pantalla. Te aviso al acabar");
+        V1Packs.onChange = new Runnable() { public void run() {
+            if (isFinishing()) return;
+            if (nxWhere != null && V1Packs.busy >= 0) nxWhere.state(Az.Where.IDLE, V1Packs.NAME[V1Packs.busy], V1Packs.status);
+            if (nxPackTv[0] != null) for (int k = 0; k < 2; k++) if (nxPackTv[k] != null) nxPackTv[k].setText(V1Packs.line(Main.this, k));
+            if (V1Packs.busy < 0) {
+                boolean ok = V1Packs.has(Main.this, i) && V1Packs.error.length() == 0; toast(ok ? V1Packs.NAME[i] + ": instalado" : V1Packs.error.length() > 0 ? V1Packs.error : "Descarga parada");
+                if (nxWhere != null) { nxWhere.packs = !V1Voz.has(Main.this) || !V1Dest.has(Main.this); nxWhere.state(Az.Where.IDLE, "¿A dónde vamos?", ok ? V1Packs.NAME[i] + ": instalado" : ""); }
+                if (ok && i == 0) { V1Voz.speak(Main.this, "Hola. Soy la nueva voz de LH's Track."); if (!V1Dest.has(Main.this)) nxPackGo(1); }
+            }
+        } };
+        V1Packs.install(this, i);
+    }
+    private final TextView[] nxPackTv = new TextView[2];
+    private void nxVoicePick() {
+        if (!V1Voz.has(this)) { nxPacks(); return; }
+        new TB(this, dlg()).setTitle("Voz de la guía").setItems(V1Voz.NAMES, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+            prefs.edit().putInt("v1_voz", w).apply(); V1Voz.speak(Main.this, "En trescientos metros, en la rotonda, toma la segunda salida."); showSettings(settingsCat); h.postDelayed(new Runnable() { public void run() { if (!isFinishing()) nxVoicePick(); } }, 400);
+        } }).setNegativeButton("Listo", null).show();
+    }
+
     private void crBuildNav() {
+        nxGuide = null;
+        if (nxOn()) { nxBuildGuide(); crBuildSearch(); return; }
         // StradaV1: cartel grande de cristal oscuro a lo ancho de la parte de arriba: flecha y distancia grandes,
         // calle o salida, la maniobra siguiente, carriles, llegada · tiempo · km y el radar a menos de 1 km
         LinearLayout box = new LinearLayout(this);
@@ -9161,7 +9302,10 @@ public class Main extends Activity {
         box.setVisibility(View.GONE);
         navHud = box;
         crNavBox = box;
+        crBuildSearch();
+    }
 
+    private void crBuildSearch() {
         Cristal.Glass search = crGlass(23);
         LinearLayout sr = new LinearLayout(this);
         sr.setGravity(Gravity.CENTER_VERTICAL);
@@ -13748,6 +13892,7 @@ public class Main extends Activity {
     }
 
     private void openNavSearch() {
+        if (nxOn()) { nxWhereOpen(false); return; }
         openNavSearch(false);
     }
 
@@ -14864,6 +15009,7 @@ public class Main extends Activity {
         }
         if (mgGauge != null) mgGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (crStripV != null) crStripV.setSpeed(kmh < 2 ? 0 : v, ok);
+        nxSpeed = kmh < 2 ? 0 : v; nxSpeedOk = ok; if (nxDial != null && nxDialMode() == Nx.Dial.SPEED) nxDialInfo();
         if (crBig != null) crBig.setSpeed(kmh < 2 ? 0 : v, ok);
         crLimit();
         if (mgSpeedHead != null) mgSpeedHead.setText(I18n.t("Velocidad") + " · " + (fromObd ? "OBD" : "GPS"));
@@ -17575,7 +17721,7 @@ public class Main extends Activity {
         for (int i = 0; i < offLbl.length; i++)
             offLbl[i] = i == 0 ? I18n.t("Ninguna") : SPEED_OFFSETS[i].endsWith("%") ? SPEED_OFFSETS[i].replace("%", " %") : SPEED_OFFSETS[i] + unitLbl;
         choice(un, "Corrección del velocímetro", "Suma o resta a la velocidad del GPS para que coincida con el tablero de tu carro",
-            offLbl, Math.max(0, java.util.Arrays.asList(SPEED_OFFSETS).indexOf(prefs.getString("speed_offset", "0"))), new IntCb() { public void on(int i) {
+            offLbl, Math.max(0, java.util.Arrays.asList(SPEED_OFFSETS).indexOf(prefs.getString("speed_offset", "+4"))), new IntCb() { public void on(int i) {
                 prefs.edit().putString("speed_offset", SPEED_OFFSETS[i]).apply(); rebuild(); showSettings(settingsCat);
             }});
         // 2.47.2 (#121): alerta de velocidad ajustable (se guarda en km/h; se elige en la unidad de la velocidad)
@@ -19616,6 +19762,10 @@ public class Main extends Activity {
                 prefs.edit().putString("clock", i == 1 ? "12" : i == 2 ? "24" : "auto").apply(); updateClock(); showSettings(settingsCat);
             }});
         row(p, "Pieza grande de la pantalla principal", NX_DIAL_N[nxDialMode()].substring(4) + ". También se cambia manteniéndola pulsada", null, new Runnable() { public void run() { nxDialPick(); } });
+        LinearLayout vz = section(body, "Voz y destinos");
+        row(vz, V1Packs.NAME[0], V1Packs.line(this, 0) + (V1Voz.state.length() > 0 ? " · " + V1Voz.state : ""), null, new Runnable() { public void run() { if (V1Voz.has(Main.this)) nxVoicePick(); else nxPacks(); } });
+        row(vz, "Voz de la guía", V1Voz.has(this) ? V1Voz.NAMES[V1Voz.voice(this)] + ". Toca para oír las diez y elegir" : "Diez voces, de mujer y de hombre. Primero instala el paquete de arriba", null, new Runnable() { public void run() { nxVoicePick(); } });
+        row(vz, V1Packs.NAME[1], V1Packs.line(this, 1), null, new Runnable() { public void run() { nxPacks(); } });
         v1Toggle(p, "Lo que suena", "Carátula, título, avance y botones de CarPlay (Spotify, Podcasts…). Mira la carátula en internet con el título y el artista", "v1_ahora", true);
         row(p, "Saludo al arrancar", prefs.getString("v1_saludo", "Buen viaje").length() > 0 ? "«" + prefs.getString("v1_saludo", "Buen viaje") + "». Pon el nombre de tu copiloto" : "Sin saludo", null, new Runnable() { public void run() { nxGreet(); } });
         v1Toggle(p, "Música", "Botón en la barra para la música del USB", "v1_musica", false);
@@ -19653,6 +19803,8 @@ public class Main extends Activity {
 
         LinearLayout l = section(body, "Créditos y licencias");
         row(l, "Licencia", "GNU General Public License v3.0", null, null);
+        row(l, "Voz natural y dictado", "sherpa-onnx (Apache-2.0) · Supertonic 2, de Supertone · Fast Conformer en español, de NVIDIA (CC-BY-4.0)", null, null);
+        row(l, "Destinos de España", "Overture Maps Foundation · © colaboradores de OpenStreetMap · direcciones de CNIG/CartoCiudad (CC BY 4.0)", null, null);
         row(l, "Lo que suena en CarPlay", "Formato de datos de ZLink: myalpdroid-zlink-bridge, de Fred Oranje (GPL-3.0)", null, null);
         row(l, "Basado en", "StradaOS, de lordnordic-debug (GPL-3.0)", null, null);
         row(l, "Mapas", "© colaboradores de OpenStreetMap, OpenTopoMap, Esri", null, null);

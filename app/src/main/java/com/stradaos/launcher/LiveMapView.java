@@ -2432,8 +2432,8 @@ public class LiveMapView extends View {
                 lastY = sy;
             }
         }
-        routeOut.setColor(MapStyle.routeEdge(Main.MAP_LIGHT));
-        routeIn.setColor(0xFF1E7BFF);   // StradaV1: ruta en azul, que se distinga de las vías rojas
+        routeOut.setColor(0xFFFFFFFF);
+        routeIn.setColor(0xFF08B4FF);   // ruta en azul claro con borde blanco: se distingue de las vías rojas y de las autovías azules
         c.drawPath(routePath, routeOut);
         c.drawPath(routePath, routeIn);
 
