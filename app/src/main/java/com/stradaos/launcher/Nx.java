@@ -669,7 +669,7 @@ final class Nx {
     }
 
     // ───────────────────────── reproductor ─────────────────────────
-    interface Track { boolean has(); String title(); String artist(); Bitmap cover(); boolean playing(); float progress(); }
+    interface Track { boolean has(); String title(); String artist(); Bitmap cover(); boolean playing(); float progress(); long pos(); long dur(); }
 
     static final Path CP = new Path();
     static void cover(Canvas c, Bitmap b, float x, float y, float z, float q, boolean light) {
@@ -684,7 +684,7 @@ final class Nx {
         I.setShader(null); I.setStyle(Paint.Style.STROKE); I.setStrokeWidth(1.2f); I.setColor(light ? 0x33000000 : 0x33FFFFFF); c.drawPath(CP, I);
     }
 
-    static final class Player extends Piece {
+    static class Player extends Piece {
         final Track t; final Pick tap; final Runnable hold; final Body body;
         final Path shape = new Path(), rim = new Path();
         final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);

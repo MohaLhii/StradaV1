@@ -47,6 +47,7 @@ final class V1Music {
     File current() { return hasTrack() ? queue.get(idx) : null; }
     /** Parte de la canción que ha sonado, 0…1. */
     float progress() { try { return mp != null && mp.getDuration() > 0 ? mp.getCurrentPosition() / (float) mp.getDuration() : 0; } catch (Throwable e) { return 0; } }
+    long durMs() { try { return mp != null ? Math.max(0, mp.getDuration()) : 0; } catch (Throwable e) { return 0; } }
     void seek(float f) { try { if (mp != null) mp.seekTo((int) (f * mp.getDuration())); } catch (Throwable ignored) { } }
 
     // ───────────────────────── búsqueda ─────────────────────────

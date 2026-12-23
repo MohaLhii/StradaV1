@@ -286,6 +286,115 @@ final class Az {
         @Override int hit(float x, float y) { return x < 80 && y < 80 ? 0 : -1; }
     }
 
+    // ───────────────────────── lo que suena ─────────────────────────
+    /** Lo que suena en CarPlay (o el USB): carátula en su azulejo, título, avance y tres teclas. */
+    static final class Now extends Nx.Player {
+        static final float NW = 404, NH = 176;
+        private String shown = ""; private Bitmap cur, old; private float turn = 1; private long since;
+        private final Path clip = new Path();
+        Now(Context c, float k, boolean light, Nx.Track t, Nx.Pick tap, Runnable hold) { super(c, k, light, t, tap, hold); }
+        private static final float X = 10, Y = 10, CV = 156, TW = 220, BY = 102, BH = 64;
+        private float bx(int i) { return X + CV + (i - 1) * TW / 3; }
+        private static String mm(long ms) { long s = Math.max(0, ms / 1000); return s >= 3600 ? String.format(Nx.ES, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format(Nx.ES, "%d:%02d", s / 60, s % 60); }
+        private void art(Canvas c, Bitmap b, float sx) {
+            float z = CV - 16, cx = X + CV / 2, cy = Y + CV / 2;
+            c.save(); c.translate(cx, cy); c.scale(Math.max(0.02f, sx), 1);
+            if (b != null) {
+                R.set(-z / 2, -z / 2, z / 2, z / 2); clip.reset(); clip.addRoundRect(R, 9, 9, Path.Direction.CW); c.save(); c.clipPath(clip);
+                float bw = b.getWidth(), bh = b.getHeight(), q = z / Math.min(bw, bh); D.set(-bw * q / 2, -bh * q / 2, bw * q / 2, bh * q / 2); B.setColor(0xFFFFFFFF); c.drawBitmap(b, null, D, B);
+                G.setShader(new LinearGradient(-z / 2, -z / 2, z / 2, z / 2, new int[]{0x59FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x26000000}, new float[]{0, 0.35f, 0.7f, 1}, Shader.TileMode.CLAMP)); G.setColor(0xFFFFFFFF); G.setStyle(Paint.Style.FILL);   // brillo del esmalte
+                c.drawRect(-z / 2, -z / 2, z / 2, z / 2, G); G.setShader(null); c.restore();
+            } else relief(c, "music", 0, 0, 84, light, 1);
+            c.restore();
+        }
+        @Override void paint(Canvas c, float w, float h) {
+            boolean has = t.has(), on = has && t.playing(); float dt = dt(); long now = SystemClock.uptimeMillis();
+            String ti = has ? t.title() : "Nada sonando", ar = has ? t.artist() : ""; Bitmap b = has ? t.cover() : null;
+            if (ti == null) ti = ""; if (ar == null) ar = "";
+            if (!ti.equals(shown)) { shown = ti; since = now; old = cur; cur = b; turn = 0; }
+            else if (b != cur) { old = cur; cur = b; turn = 0; }
+            boolean busy = turn < 1; turn = Math.min(1, turn + dt / 0.55f);
+            pad(c, X - 2, Y - 2, CV + TW + 4, CV + 4, light);
+            tile(c, X, Y, CV, CV, 1, light, 1);
+            float e = turn < 0.5f ? 1 - Nx.ease(turn * 2) : Nx.ease(turn * 2 - 1); art(c, turn < 0.5f ? old : cur, e);   // la carátula se da la vuelta
+            float tx = X + CV, tw = TW - 26; tile(c, tx, Y, TW, BY - Y, 2, light, 1);
+            // si el título no cabe, corre una vez y se queda recortado
+            float full = Nx.width(ti, 22, Nx.bold()); long run = now - since - 1500; float dur = (full + 50) / 60f * 1000;
+            c.save(); c.clipRect(tx + 10, Y, tx + TW - 10, BY);
+            if (full > tw && on && run > 0 && run < dur) { float o = run * 60f / 1000; t(c, ti, tx + 13 - o, Y + 32, 22, ink(light), Nx.bold(), Paint.Align.LEFT); t(c, ti, tx + 13 - o + full + 50, Y + 32, 22, ink(light), Nx.bold(), Paint.Align.LEFT); busy = true; }
+            else t(c, Nx.fit(ti, 22, Nx.bold(), tw), tx + 13, Y + 32, 22, ink(light), Nx.bold(), Paint.Align.LEFT);
+            c.restore();
+            t(c, Nx.fit(ar, 17, Nx.med(), tw), tx + 13, Y + 53, 17, soft(light), Nx.med(), Paint.Align.LEFT);
+            long d = has ? t.dur() : 0, ps = has ? t.pos() : 0; float f = d > 0 ? Math.max(0, Math.min(1, ps / (float) d)) : 0;
+            float y = Y + 66; G.setStyle(Paint.Style.FILL); G.setColor(Nx.alpha(ink(light), 0.16f)); R.set(tx + 13, y, tx + TW - 13, y + 6); c.drawRoundRect(R, 3, 3, G);
+            if (f > 0) { G.setColor(YELLOW); R.set(tx + 13, y, tx + 13 + Math.max(6, (TW - 26) * f), y + 6); c.drawRoundRect(R, 3, 3, G); }
+            if (d > 0) { t(c, mm(ps), tx + 13, y + 20, 13, soft(light), Nx.semi(), Paint.Align.LEFT); t(c, mm(d), tx + TW - 13, y + 20, 13, soft(light), Nx.semi(), Paint.Align.RIGHT); }
+            String[] ic = {"", "prev", on ? "pause" : "play", "next"}; float bw = TW / 3;
+            for (int i = 1; i < 4; i++) {
+                float goal = down == i ? 1 : 0; p[i] = to(p[i], goal, dt, goal > p[i] ? 0.03f : 0.18f); if (p[i] != goal) busy = true;
+                boolean inv = i == 2; tile(c, bx(i), BY, bw, BH, i, inv != light, 1); press(c, bx(i), BY, bw, BH, p[i]);
+                Nx.icon(c, ic[i], bx(i) + bw / 2, BY + BH / 2, 30, ink(inv != light), YELLOW);
+            }
+            if (busy) again(); else { rest(); if (on) postInvalidateDelayed(500); }
+        }
+        @Override int hit(float x, float y) {
+            if (x < X || y < Y || x > X + CV + TW || y > Y + CV) return -1;
+            return x > X + CV && y > BY ? Math.min(3, 1 + (int) ((x - X - CV) / (TW / 3))) : 0;
+        }
+    }
+
+    // ───────────────────────── mosaico que se da la vuelta ─────────────────────────
+    /**
+     * Animación de azulejos. Sin imagen es el arranque: una pared cobalto en la que se va formando la flecha de LH's Track y
+     * que luego se da la vuelta, pieza a pieza, para descubrir el mapa. Con imagen, es la pantalla de antes la que se va girando.
+     */
+    static final class Mosaic extends Nx.Piece {
+        private final Bitmap shot; private final String a, b; private final Runnable end; private final int nx, ny;
+        private float t; private boolean done; private Bitmap[] cell;
+        private final Path arrow = new Path();
+        static final float REVEAL = 2.1f;
+        Mosaic(Context c, float k, Bitmap shot, String a, String b, Runnable end) { super(c, k, false); this.shot = shot; this.a = a; this.b = b; this.end = end; nx = shot != null ? 10 : 20; ny = shot != null ? 6 : 12; }
+        void at(float s) { t = s; }
+        /** 0 pared, 1 mitad blanca de la flecha, 2 mitad amarilla. */
+        private static int kind(int i, int j) {
+            float y = j - 0.6f, x = i + 0.5f - 10; if (y < 0 || y > 8) return 0;
+            float half = 0.3f + y * 0.58f, in = y < 5.6f ? 0 : (y - 5.6f) * 1.75f;
+            float ax = Math.abs(x); return ax <= half && ax >= in ? x < 0 ? 1 : 2 : 0;
+        }
+        private Bitmap make(int kind, float w, float h) {
+            int bw = Math.max(1, (int) Math.ceil(w * k)), bh = Math.max(1, (int) Math.ceil(h * k)); Bitmap m = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888); Canvas c = new Canvas(m); c.scale(bw / w, bh / h);
+            G.setShader(null); G.setStyle(Paint.Style.FILL); G.setColor(mortar(false)); c.drawRect(0, 0, w, h, G);
+            tile(c, 0, 0, w, h, kind, kind == 1, 1); if (kind == 2) { G.setColor(0xE6F2A71B); R.set(1.6f, 1.6f, w - 1.6f, h - 1.6f); c.drawRoundRect(R, 5, 5, G); G.setColor(0x4DFFFFFF); R.set(5, 4, w - 5, 8); c.drawRoundRect(R, 2, 2, G); }
+            return m;
+        }
+        @Override void paint(Canvas c, float w, float h) {
+            float dt = Math.min(0.04f, dt()); t += dt;
+            float cw = w / nx, ch = h / ny; boolean alive = false;
+            if (shot == null && cell == null) { cell = new Bitmap[3]; for (int i = 0; i < 3; i++) cell[i] = make(i, cw, ch); }
+            float rv = shot == null ? REVEAL : 0.04f;
+            for (int j = 0; j < ny; j++) for (int i = 0; i < nx; i++) {
+                float cx = (i + 0.5f) * cw, cy = (j + 0.5f) * ch;
+                float dl = shot == null ? (float) Math.hypot(i + 0.5f - nx / 2f, (j + 0.5f - ny / 2f) * 1.2f) * 0.05f : (i + j) * 0.034f;
+                float q = Math.max(0, Math.min(1, (t - rv - dl) / 0.42f)); if (q >= 1) continue;
+                alive = true;
+                float s = (float) Math.cos(q * Math.PI / 2), dark = q; int kind = 0;
+                if (shot == null) { int k = kind(i, j); if (k > 0) { float g = Math.max(0, Math.min(1, (t - 0.25f - (9 - j) * 0.075f - Math.abs(cx - w / 2) / w * 0.5f) / 0.36f)); if (g > 0 && g < 1) { G.setShader(null); G.setStyle(Paint.Style.FILL); G.setColor(0xFF050813); c.drawRect(cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2, G); s = Math.abs((float) Math.cos(g * Math.PI)); dark = 1 - s; } if (g >= 0.5f) kind = k; } }
+                c.save(); c.translate(cx, cy); if ((i + j) % 2 == 0 || shot != null) c.scale(Math.max(0.01f, s), 1); else c.scale(1, Math.max(0.01f, s));
+                D.set(-cw / 2, -ch / 2, cw / 2 + 0.4f, ch / 2 + 0.4f); B.setColor(0xFFFFFFFF);
+                if (shot != null) { int bw = shot.getWidth(), bh = shot.getHeight(); S.set(i * bw / nx, j * bh / ny, (i + 1) * bw / nx, (j + 1) * bh / ny); c.drawBitmap(shot, S, D, B); }
+                else c.drawBitmap(cell[kind], null, D, B);
+                if (dark > 0.02f) { G.setShader(null); G.setStyle(Paint.Style.FILL); G.setColor(Nx.alpha(0xFF000000, dark * 0.55f)); c.drawRect(D, G); }
+                c.restore();
+            }
+            if (shot == null) {   // el rótulo, pintado sobre la pared
+                float o = Math.max(0, Math.min(1, (t - 1.05f) / 0.35f)) * Math.max(0, Math.min(1, (REVEAL + 0.1f - t) / 0.2f)), y = h * 0.86f + 14 * (1 - Nx.ease((t - 1.05f) / 0.45f));
+                if (o > 0.01f) { t(c, a, w / 2, y, 50, Nx.alpha(0xFFFFFFFF, o), Nx.bold(), Paint.Align.CENTER); if (b.length() > 0) t(c, Nx.fit(b, 27, Nx.semi(), w - 80), w / 2, y + 38, 27, Nx.alpha(YELLOW, o), Nx.semi(), Paint.Align.CENTER); }
+            }
+            if (alive) again(); else if (!done) { done = true; post(end); }
+        }
+        @Override int hit(float x, float y) { return -1; }
+    }
+
     // ───────────────────────── viajes ─────────────────────────
     static final class Trips extends Nx.TripView {
         Trips(Context c, float k, boolean light, List<Nx.Trip> list, String title, String note, float price, Runnable close, Runnable fuel) { super(c, k, light, list, title, note, price, close, fuel); }

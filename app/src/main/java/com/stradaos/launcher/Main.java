@@ -491,6 +491,7 @@ public class Main extends Activity {
     @Override
     protected void onDestroy() {
         if (winSeen != null) winSeen.stop();
+        if (v1zlink != null) { v1zlink.stop(); v1zlink = null; }
         try { stopGps(); } catch (Throwable ignored) { }   // 2.47.2: onPause ya no lo apaga al instante
         if (Canal.PLAY) Pay.end();
         removeWelcome();
@@ -1022,6 +1023,7 @@ public class Main extends Activity {
                 else if ("nx-cerrar".equals(v)) nxClose();
                 else if ("nx-noche".equals(v) || "nx-dia".equals(v)) { prefs.edit().putString("v1_daynight", "nx-dia".equals(v) ? "day" : "night").apply(); themeForce = true; applyTheme(); nxFade(); }
                 else if ("nx-surtidor".equals(v)) v1RefuelDialog(520);
+                else if ("nx-arranque".equals(v)) nxMosaic(null, new Runnable() { public void run() { } });
                 else if (v.startsWith("nx-pieza:")) { prefs.edit().putString("v1_dial", v.substring(9)).apply(); nxDialInfo(); }
                 else if (v.startsWith("nx-diseno:")) { prefs.edit().putString("v1_diseno", v.substring(10)).apply(); applyAccent(); rebuild(); }
                 else if ("nx-viajes".equals(v)) {   // historial inventado, solo para capturas
@@ -7802,14 +7804,60 @@ public class Main extends Activity {
     private static boolean nxBooted;
     private float nxClockDx;   // «Azulejo»: lo que se corre el reloj en reposo para quedar en el centro de la pantalla
 
+    /** ¿Manda la música del USB (la interna)? Si no, se enseña lo que suena en CarPlay, Bluetooth u otra app. */
+    private boolean nxUsb() { return v1music != null && v1music.hasTrack() && (v1music.playing || curTitle == null); }
     private final Nx.Track nxTrack = new Nx.Track() {
-        public boolean has() { return v1music != null && v1music.hasTrack(); }
-        public String title() { return v1music.title; }
-        public String artist() { return v1music.artist; }
-        public Bitmap cover() { return v1music.cover; }
-        public boolean playing() { return v1music.playing; }
-        public float progress() { return v1music.progress(); }
+        public boolean has() { return nxUsb() || curTitle != null; }
+        public String title() { return nxUsb() ? v1music.title : curTitle; }
+        public String artist() { return nxUsb() ? v1music.artist : curArtist != null ? curArtist : curSource; }
+        public Bitmap cover() { return nxUsb() ? v1music.cover : curArt != null ? curArt : onlineCover(); }
+        public boolean playing() { return nxUsb() ? v1music.playing : playingState != null ? playingState : ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive(); }
+        public float progress() { return nxUsb() ? v1music.progress() : durMs > 0 && posKnown ? currentPos() / (float) durMs : 0; }
+        public long pos() { return nxUsb() ? (long) (v1music.progress() * dur()) : posKnown ? currentPos() : 0; }
+        public long dur() { return nxUsb() ? v1music.durMs() : durMs > 0 && posKnown ? durMs : 0; }
     };
+    private V1Zlink v1zlink;
+    private boolean nxNowShown;
+
+    /** La viñeta de lo que suena: entra por la derecha cuando hay algo y se va cuando no. */
+    private void nxNow() {
+        if (nxPlayer == null) return;
+        boolean show = nxTrack.has() || prefs.getBoolean("v1_musica", false);
+        nxPlayer.invalidate();
+        if (show == nxNowShown) return;
+        nxNowShown = show;
+        final View v = nxPlayer; float out = (v.getWidth() > 0 ? v.getWidth() : 430 * s);
+        v.animate().cancel();
+        if (show) { v.setTranslationX(out); v.setVisibility(View.VISIBLE); v.animate().translationX(0).setDuration(520).setInterpolator(new android.view.animation.OvershootInterpolator(0.7f)).withEndAction(null).start(); }
+        else v.animate().translationX(out).setDuration(320).setInterpolator(new android.view.animation.AccelerateInterpolator(1.6f)).withEndAction(new Runnable() { public void run() { if (!nxNowShown) v.setVisibility(View.INVISIBLE); } }).start();
+    }
+
+    /** Botones de la viñeta: -1 atrás, 0 pausa o seguir, 1 siguiente. */
+    private void nxMedia(final int which) {
+        if (nxUsb()) { if (which < 0) v1music.prev(); else if (which == 0) v1music.toggle(); else v1music.next(); return; }
+        final int code = which > 0 ? KeyEvent.KEYCODE_MEDIA_NEXT : which < 0 ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+        if (!"cp".equals(curOrigin)) { mediaClick(code).onClick(null); return; }
+        // CarPlay: primero la tecla multimedia normal (como la del volante); si ZLink no reacciona en 2 s, se le manda directa
+        final String t0 = curTitle; final Boolean p0 = playingState; final long z0 = currentPos();
+        boolean direct = prefs.getBoolean("v1_cp_direct", false);
+        if (direct) nxZlinkKey(code); else sendMediaKey(code);
+        final boolean was = direct;
+        h.postDelayed(new Runnable() { public void run() {
+            boolean moved = !String.valueOf(t0).equals(String.valueOf(curTitle)) || !String.valueOf(p0).equals(String.valueOf(playingState)) || which != 0 && currentPos() < z0;
+            if (moved || !"cp".equals(curOrigin)) return;
+            if (was) sendMediaKey(code); else nxZlinkKey(code);
+            h.postDelayed(new Runnable() { public void run() {
+                boolean m2 = !String.valueOf(t0).equals(String.valueOf(curTitle)) || !String.valueOf(p0).equals(String.valueOf(playingState)) || which != 0 && currentPos() < z0;
+                if (m2) prefs.edit().putBoolean("v1_cp_direct", !was).apply();
+            } }, 2000);
+        } }, 2000);
+    }
+    private void nxZlinkKey(int code) {
+        long t = SystemClock.uptimeMillis();
+        for (String p : CARPLAY_PKGS) if (installed(p)) for (int a : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) try {
+            sendBroadcast(new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(p).putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(t, t, a, code, 0)));
+        } catch (Throwable ignored) { }
+    }
 
     private void nxBuild() {
         Nx.fonts(this);
@@ -7848,15 +7896,19 @@ public class Main extends Activity {
             obdBarAttach(crObdBox, new View[0], null, crStripW - 14, 3, 32, false);
             if (obdBar != null) obdBar.setColors(Cristal.text(LIGHT), Cristal.muted(LIGHT));
         }
-        // reproductor
-        if (prefs.getBoolean("v1_musica", false)) {
-            float pw = Math.min(450, W0 - 250);
-            nxPlayer = new Nx.Player(this, s, LIGHT, nxTrack, new Nx.Pick() { public void on(int i) {
-                if (i == 0 || !v1music.hasTrack()) v1MusicBrowser();
-                else if (i == 1) v1music.prev(); else if (i == 2) v1music.toggle(); else v1music.next();
-            } }, new Runnable() { public void run() { nxHidePlayer(); } });
-            place(board, nxPlayer, W0 - pw, Az.on ? H - 114 : H - 94 - 111, pw, 108);
-            v1MusicBox = nxPlayer;
+        // lo que suena: CarPlay, Bluetooth o el USB
+        if (prefs.getBoolean("v1_ahora", true) || prefs.getBoolean("v1_musica", false)) {
+            if (v1zlink == null && V1Zlink.maybe(this)) { v1zlink = new V1Zlink(this, new NowPlaying.Listener() { public void onTrack(NowPlaying.Track t) { showTrack(t); } }); v1zlink.start(); }
+            Nx.Pick nTap = new Nx.Pick() { public void on(int i) {
+                if (i > 0) { nxMedia(i - 2); if (nxPlayer != null) nxPlayer.invalidate(); }
+                else if (nxUsb() || !nxTrack.has()) v1MusicBrowser(); else runFn("carplay");
+            } };
+            Runnable nHold = new Runnable() { public void run() { nxHidePlayer(); } };
+            nxPlayer = Az.on ? new Az.Now(this, s, LIGHT, nxTrack, nTap, nHold) : new Nx.Player(this, s, LIGHT, nxTrack, nTap, nHold);
+            float pw = Az.on ? Az.Now.NW : Math.min(450, W0 - 250);
+            if (Az.on) place(board, nxPlayer, W0 - pw + 4, H - Az.Now.NH + 2, pw, Az.Now.NH); else place(board, nxPlayer, W0 - pw, H - 94 - 111, pw, 108);
+            nxNowShown = nxTrack.has() || prefs.getBoolean("v1_musica", false);
+            if (!nxNowShown) nxPlayer.setVisibility(View.INVISIBLE);
         }
         // consola con las teclas
         List<Nx.Key> keys = new ArrayList<Nx.Key>();
@@ -7910,6 +7962,7 @@ public class Main extends Activity {
 
     /** Arranque: suben la consola y el mando, la flecha recorre el contorno encendiéndolo y la aguja hace su barrido. */
     private void nxBoot() {
+        if (Az.on) { nxBootAz(); return; }
         final Nx.Console c = nxConsole; final Nx.Dial d = nxDial; final Nx.Clock k = nxClock;
         final View st = nxStrip, pl = nxPlayer, hu = v1Hud, pi = crPill;
         final float px = pi != null ? pi.getTranslationX() : 0, sx = st.getTranslationX();
@@ -7938,6 +7991,40 @@ public class Main extends Activity {
         a.start();
     }
 
+    /** Arranque del diseño «Azulejo»: la pared forma la flecha, saluda y se da la vuelta para descubrir el mapa. */
+    private void nxBootAz() {
+        final Nx.Dial d = nxDial;
+        nxMosaic(null, new Runnable() { public void run() { } });
+        final android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0, 1);
+        a.setStartDelay(2300); a.setDuration(1300); a.setInterpolator(new android.view.animation.LinearInterpolator());
+        a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(android.animation.ValueAnimator x) { float t = (Float) x.getAnimatedValue(); d.setSweep(t < 1 ? t : -1); } });
+        a.start();
+    }
+    /** Pone encima de todo el mosaico (el del arranque, o la imagen de la pantalla de antes) y lo quita al acabar. */
+    private void nxMosaic(Bitmap shot, final Runnable end) {
+        final View[] v = new View[1];
+        v[0] = new Az.Mosaic(this, s, shot, "LH's Track", prefs.getString("v1_saludo", "Buen viaje"), new Runnable() { public void run() { root.removeView(v[0]); end.run(); } });
+        root.addView(v[0], new FrameLayout.LayoutParams(-1, -1));
+    }
+    private Bitmap nxShot() {
+        try {
+            int w = root.getWidth(), hh = root.getHeight();
+            if (w <= 0 || hh <= 0) return null;
+            Bitmap b = Bitmap.createBitmap(w, hh, Bitmap.Config.RGB_565);
+            root.draw(new Canvas(b));
+            return b;
+        } catch (Throwable e) { return null; }
+    }
+    private void nxGreet() {
+        final android.widget.EditText et = field();
+        et.setSingleLine(true); et.setText(prefs.getString("v1_saludo", "Buen viaje")); et.setSelection(et.getText().length());
+        new TB(this, dlg()).setTitle("Saludo al arrancar").setView(et).setPositiveButton("Guardar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+            prefs.edit().putString("v1_saludo", et.getText().toString().trim()).apply(); showSettings(settingsCat);
+        } }).setNegativeButton("Ver ahora", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+            prefs.edit().putString("v1_saludo", et.getText().toString().trim()).apply(); closeSettings(); nxMosaic(null, new Runnable() { public void run() { } });
+        } }).show();
+    }
+
     /** Reposo: la consola y el velocímetro se esconden por abajo; al tocar vuelven. */
     private void nxDock(boolean show) {
         if (nxConsole == null) return;
@@ -7956,7 +8043,7 @@ public class Main extends Activity {
     /** Con el cartel de la ruta arriba, la regleta del mapa baja y se acorta para no chocar con el reproductor. */
     private void nxStripFit(float navH) {
         if (nxStrip == null) return;
-        float y = Math.max(92, navH + 2), bottom = Az.on ? nxPlayer != null ? boardH - 112 : boardH - 10 : nxPlayer != null ? boardH - 94 - 100 : boardH - 94;
+        float y = Math.max(92, navH + 2), bottom = Az.on ? boardH - 10 : nxPlayer != null ? boardH - 94 - 100 : boardH - 94;
         int top = (int) (y * s), hh = (int) (Math.min(Az.on ? 330 : 304, bottom - y) * s);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) nxStrip.getLayoutParams();
         if (lp.topMargin == top && lp.height == hh) return;
@@ -7965,8 +8052,8 @@ public class Main extends Activity {
     }
 
     private void nxHidePlayer() {
-        new TB(this, dlg()).setTitle("Quitar el reproductor").setMessage("Se quitará también el botón Música. Puedes volver a ponerlo en Ajustes, en Barra de apps.")
-            .setPositiveButton("Quitar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { prefs.edit().putBoolean("v1_musica", false).apply(); rebuild(); } })
+        new TB(this, dlg()).setTitle("Quitar el reproductor").setMessage("No se verá lo que suena en la pantalla principal. Puedes volver a ponerlo en Ajustes, en Barra de apps.")
+            .setPositiveButton("Quitar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { prefs.edit().putBoolean("v1_musica", false).putBoolean("v1_ahora", false).apply(); rebuild(); } })
             .setNegativeButton("Cancelar", null).show();
     }
 
@@ -7993,6 +8080,7 @@ public class Main extends Activity {
         } catch (Throwable e) { old = null; }
         applyAccent(); rebuild();
         if (old == null) return;
+        if (Az.on) { nxMosaic(((android.graphics.drawable.BitmapDrawable) old.getDrawable()).getBitmap(), new Runnable() { public void run() { } }); return; }
         final ImageView v = old;
         root.addView(v, new FrameLayout.LayoutParams(-1, -1));
         v.animate().alpha(0).setStartDelay(120).setDuration(650).withEndAction(new Runnable() { public void run() { root.removeView(v); } }).start();
@@ -8046,9 +8134,11 @@ public class Main extends Activity {
 
     private void nxOpen(View v) {
         h.removeCallbacks(nxAuto);
+        Bitmap shot = Az.on && nxOn() ? nxShot() : null;
         if (nxSheet != null) root.removeView(nxSheet);
         nxSheet = v;
         root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        if (shot != null) { nxMosaic(shot, new Runnable() { public void run() { } }); return; }
         v.setTranslationY(root.getHeight());
         v.animate().translationY(0).setDuration(380).setInterpolator(new android.view.animation.DecelerateInterpolator(2.4f)).start();
     }
@@ -8328,7 +8418,7 @@ public class Main extends Activity {
     private void v1RenderMusic() {
         if (nxDeck != null) nxDeck.invalidate();
         if (nxList != null && nxList.getAdapter() != null) ((BaseAdapter) nxList.getAdapter()).notifyDataSetChanged();
-        if (nxPlayer != null) { nxPlayer.invalidate(); return; }
+        if (nxPlayer != null) { nxNow(); return; }
         if (nxOn()) return;
         if (v1MusicBox == null || v1music == null) return;
         boolean has = v1music.hasTrack();
@@ -8856,6 +8946,7 @@ public class Main extends Activity {
             else {
                 int nz = 0; for (int x : v) if (x != 0) nz++;
                 sb.append(nz == 0 ? "Resumen: todo a cero\n" : "Resumen: " + nz + " con datos\n");
+                sb.append(V1Zlink.report()).append('\n');
                 sb.append(V1Access.log.length() > 0 ? V1Access.log + "\n" : "").append(v1ts.extra).append(screens);
                 if (nz > 0) for (int i : key) if (i < v.length) sb.append(String.format(java.util.Locale.ROOT, "%2d %-12s %d%n", i, V1Ts.NAMES[i], v[i]));
                 for (int i = 0; i < v.length; i++) {
@@ -9055,7 +9146,7 @@ public class Main extends Activity {
         navEtaTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openNavMenu(); } });
         stop.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { stopInternalNav(); } });
         speedSignTv = null;
-        float navW = vertical || nxOn() ? crNavW : Math.max(crNavW, crEdgeR - crEdgeL - 4);
+        float navW = nxOn() && Az.on ? crNavW - Az.W : vertical || nxOn() ? crNavW : Math.max(crNavW, crEdgeR - crEdgeL - 4);
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams((int) (navW * s), -2);
         blp.gravity = Gravity.TOP | Gravity.LEFT;
         blp.topMargin = (int) ((vertical ? 16 : nxOn() ? 0 : CR_M) * s);
@@ -15205,7 +15296,7 @@ public class Main extends Activity {
         String msg = "Fuente: " + (curOrigin != null ? curOrigin : "—") + " / " + (curSource != null ? curSource : "—")
                 + "\nPista: " + curTitle + " — " + curArtist
                 + "\nCarátula: " + (curArt != null ? curArt.getWidth() + "x" + curArt.getHeight() : "no")
-                + "\nCarátula de internet: " + (prefs.getBoolean("cover_online", false) ? CoverFetch.lastInfo
+                + "\nCarátula de internet: " + (prefs.getBoolean("cover_online", V1_LOCKED) ? CoverFetch.lastInfo
                     + (coverArt != null ? " · en pantalla " + coverArt.getWidth() + "x" + coverArt.getHeight() : "") : "apagada")
                 + "\nTiempo en LH's Track: " + (currentPos() / 1000) + "/" + (durMs / 1000) + " s · " + posSrc
                 + "\nÚltimo tiempo por Bluetooth: " + (btPosMs < 0 ? "ninguno"
@@ -15422,6 +15513,7 @@ public class Main extends Activity {
     }
 
     private void renderTrack() {
+        nxNow();
         if (trackTv == null) return;
         if (curTitle == null && curArtist == null) {
             notifHint = wantsNotifAccess();
@@ -15457,7 +15549,7 @@ public class Main extends Activity {
      * Open Headunit o la app pueden mandar la suya un instante después, y esa siempre manda.
      */
     private Bitmap onlineCover() {
-        if (curTitle == null || curArtist == null || !prefs.getBoolean("cover_online", false)) return null;
+        if (curTitle == null || curArtist == null || !prefs.getBoolean("cover_online", V1_LOCKED)) return null;
         if (curSource != null && curSource.toLowerCase(ES).contains("radio")) return null;   // nombre de la emisora, no una canción
         final String k = CoverFetch.key(curArtist, curTitle);
         if (k.equals(coverKey)) return coverArt;
@@ -18880,7 +18972,7 @@ public class Main extends Activity {
                 try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
                 catch (Throwable e) { notifAccessAdb(); }
             }});
-        final boolean online = prefs.getBoolean("cover_online", false);
+        final boolean online = prefs.getBoolean("cover_online", V1_LOCKED);
         toggle(c, "Buscar carátulas en internet", "Si la canción llega sin carátula (p. ej. por Bluetooth), la busca en MusicBrainz y Cover Art Archive y, si no está, en iTunes o Deezer. Solo se envían el título y el artista",
             online, new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("cover_online", i == 1).apply();
@@ -19517,7 +19609,9 @@ public class Main extends Activity {
                 prefs.edit().putString("clock", i == 1 ? "12" : i == 2 ? "24" : "auto").apply(); updateClock(); showSettings(settingsCat);
             }});
         row(p, "Pieza grande de la pantalla principal", NX_DIAL_N[nxDialMode()].substring(4) + ". También se cambia manteniéndola pulsada", null, new Runnable() { public void run() { nxDialPick(); } });
-        v1Toggle(p, "Música", "Botón en la barra y reproductor en la pantalla principal", "v1_musica", false);
+        v1Toggle(p, "Lo que suena", "Carátula, título, avance y botones de CarPlay (Spotify, Podcasts…). Mira la carátula en internet con el título y el artista", "v1_ahora", true);
+        row(p, "Saludo al arrancar", prefs.getString("v1_saludo", "Buen viaje").length() > 0 ? "«" + prefs.getString("v1_saludo", "Buen viaje") + "». Pon el nombre de tu copiloto" : "Sin saludo", null, new Runnable() { public void run() { nxGreet(); } });
+        v1Toggle(p, "Música", "Botón en la barra para la música del USB", "v1_musica", false);
         v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio, encima de la hora", "v1_show_trip", true);
         v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
         v1Toggle(p, "Fecha en el reloj", "El día de la semana y el mes", "v1_show_date", true);
@@ -19552,6 +19646,7 @@ public class Main extends Activity {
 
         LinearLayout l = section(body, "Créditos y licencias");
         row(l, "Licencia", "GNU General Public License v3.0", null, null);
+        row(l, "Lo que suena en CarPlay", "Formato de datos de ZLink: myalpdroid-zlink-bridge, de Fred Oranje (GPL-3.0)", null, null);
         row(l, "Basado en", "StradaOS, de lordnordic-debug (GPL-3.0)", null, null);
         row(l, "Mapas", "© colaboradores de OpenStreetMap, OpenTopoMap, Esri", null, null);
         row(l, "Clima", "Open-Meteo.com (CC BY 4.0)", null, null);

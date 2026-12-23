@@ -107,6 +107,8 @@ public class CoverFetch {
         catch (Throwable e) { if (err == null) err = e; dz = brief(e); }
         if (plainUsed) dz += " (sin cifrar)";
         if (b != null) { lastInfo = title + ": descargada de Deezer" + (plainUsed ? " (sin cifrar)" : ""); return b; }
+        try { b = podcast(t, a, dir, f); } catch (Throwable ignored) { }
+        if (b != null) { lastInfo = title + ": carátula del podcast (iTunes)"; return b; }
         if (mbAnswered && itAnswered && dzAnswered) {
             // las tres respondieron y no hay portada: se anota (sin internet no se llega aquí)
             save(dir, none, new byte[0]);
@@ -181,6 +183,21 @@ public class CoverFetch {
         Bitmap b = BitmapFactory.decodeByteArray(img, 0, img.length);
         if (b != null) save(dir, f, img);
         return b;
+    }
+
+    /** LH's Track: el título es un episodio y el «artista», el programa (o al revés): vale la carátula del podcast. */
+    private static Bitmap podcast(String t, String a, File dir, File f) throws Exception {
+        for (String name : new String[]{a, t}) {
+            JSONArray res = new JSONObject(new String(get("https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&country=ES&term=" + URLEncoder.encode(name, "UTF-8"), 10000), "UTF-8")).optJSONArray("results");
+            String n = norm(name);
+            for (int i = 0; res != null && i < res.length(); i++) {
+                JSONObject r = res.getJSONObject(i); String art = r.optString("artworkUrl600", r.optString("artworkUrl100", ""));
+                if (art.length() == 0 || !n.equals(norm(clean(r.optString("collectionName")))) && !n.equals(norm(clean(r.optString("artistName"))))) continue;
+                byte[] img = get(art, 12000); Bitmap b = BitmapFactory.decodeByteArray(img, 0, img.length);
+                if (b != null) { save(dir, f, img); return b; }
+            }
+        }
+        return null;
     }
 
     /** 2.36 r2: Deezer (api.deezer.com, sin clave). Mismo criterio que iTunes: título igual y artista que coincide. */
