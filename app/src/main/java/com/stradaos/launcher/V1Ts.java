@@ -145,6 +145,42 @@ final class V1Ts implements ServiceConnection {
         } finally { d.recycle(); r.recycle(); }
     }
 
+    /** Repaso, solo lectura, de los datos sueltos (tx 25) y de la clase de caja CAN (tx 26): qué responde que no sea cero. */
+    volatile String extra = "";
+    void scan() {
+        Handler hh = handler;
+        if (hh == null) return;
+        extra = "repasando…";
+        hh.post(new Runnable() { public void run() {
+            StringBuilder sb = new StringBuilder();
+            int n = 0, err = 0;
+            for (int i = 0; i < 256; i++) { String r = ask(25, null, i); if (r == null) { if (++err > 5 && n == 0) break; } else if (r.length() > 0) { n++; if (n <= 24) sb.append(String.format(java.util.Locale.ROOT, "%02X ", i)).append(r).append('\n'); } }
+            sb.insert(0, "Sueltos: " + n + (err > 0 ? " (" + err + " errores)" : "") + "\n");
+            for (String k : new String[]{"GetCanFsTp", "GetSubType"}) { String r = ask(26, k, 0); sb.append(k).append(' ').append(r == null ? "error" : r).append('\n'); }
+            extra = sb.toString();
+        } });
+    }
+    /** null = error, "" = todo a cero. */
+    private String ask(int tx, String str, int arg) {
+        IBinder b = binder;
+        if (b == null) return null;
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(DESCRIPTOR);
+            if (str != null) d.writeString(str);
+            d.writeInt(arg);
+            if (!b.transact(tx, d, r, 0)) return null;
+            r.readException();
+            StringBuilder sb = new StringBuilder(); boolean any = false; int len = 0;
+            while (r.dataAvail() >= 4 && len++ < 40) { int v = r.readInt(); if (v != 0 && len > 1) any = true; sb.append(v).append(' '); }
+            if (len == 1) any = !"0 ".contentEquals(sb);
+            String t = sb.toString().trim();
+            // nunca se enseña nada que parezca el número de bastidor (17 letras o cifras seguidas)
+            int run = 0; for (String x : t.split(" ")) { int v; try { v = Integer.parseInt(x); } catch (Throwable e) { v = 0; } run = v >= 48 && v <= 90 ? run + 1 : 0; if (run >= 12) return "(oculto)"; }
+            return any ? t : "";
+        } catch (Throwable e) { return null; } finally { d.recycle(); r.recycle(); }
+    }
+
     private long retry = System.currentTimeMillis();
     /** Casillas que alguna vez han traído algo: un 0 en las demás no significa «apagado», significa que el coche no las llena. */
     final boolean[] alive = new boolean[128];

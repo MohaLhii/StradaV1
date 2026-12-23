@@ -37,6 +37,12 @@ final class NxPanel extends Cristal.Glass {
             if (at == TOP_RIGHT) { shape.lineTo(w + 4, -4); shape.close(); }
             else if (at == TOP) shape.close();
         }
+        if (Az.on && at != FREE) {   // «Azulejo»: una pieza suelta sobre su mortero
+            c.save(); c.scale(k, k);
+            float m = at == TOP ? 6 : 4;
+            Az.pad(c, m, m, w - 2 * m, h - m - 2, light); Az.tile(c, m + 2, m + 2, w - 2 * m - 4, h - m - 6, 1, light, 1);
+            c.restore(); return;
+        }
         c.save();
         c.scale(k, k);
         body.shadow(c, rim);

@@ -31,14 +31,23 @@ import java.util.Locale;
 final class Nx {
     private Nx() { }
 
-    static final int RED = 0xFFE3262E, RED_HI = 0xFFFF4A4A, RED_LO = 0xFF8E1016;
+    static int RED = 0xFFE3262E, RED_HI = 0xFFFF4A4A, RED_LO = 0xFF8E1016;
     static final Locale ES = new Locale("es", "ES");
 
     // ───────────────────────── letra ─────────────────────────
-    private static Typeface med, semi, bold;
+    static Typeface med, semi, bold;
     /** Barlow Semi Condensed (OFL): sale de las matrículas y los rótulos de carretera; estrecha y clara de lejos. */
+    static boolean fontsAz;
     static void fonts(Context c) {
-        if (med != null) return;
+        Az.app = c.getApplicationContext();
+        if (med != null && fontsAz == Az.on) return;
+        fontsAz = Az.on;
+        if (Az.on) try {   // Gabarito (OFL): redonda y gorda, como un rótulo pintado en azulejo
+            med = Typeface.createFromAsset(c.getAssets(), "az/Med.ttf");
+            semi = Typeface.createFromAsset(c.getAssets(), "az/Semi.ttf");
+            bold = Typeface.createFromAsset(c.getAssets(), "az/Bold.ttf");
+            return;
+        } catch (Throwable ignored) { }
         try {
             med = Typeface.createFromAsset(c.getAssets(), "nx/BMedium.ttf");
             semi = Typeface.createFromAsset(c.getAssets(), "nx/BSemiBold.ttf");
@@ -50,16 +59,16 @@ final class Nx {
     static Typeface bold() { return bold != null ? bold : Typeface.DEFAULT_BOLD; }
 
     // ───────────────────────── color y materiales ─────────────────────────
-    static int ink(boolean l) { return l ? 0xFF101215 : 0xFFF5F6F7; }
-    static int soft(boolean l) { return l ? 0xFF4A5057 : 0xFFA9AFB6; }
+    static int ink(boolean l) { return Az.on ? Az.ink(l) : l ? 0xFF101215 : 0xFFF5F6F7; }
+    static int soft(boolean l) { return Az.on ? Az.soft(l) : l ? 0xFF4A5057 : 0xFFA9AFB6; }
     static int groove(boolean l) { return l ? 0x26000000 : 0x1FFFFFFF; }
 
     static int alpha(int c, float a) { return (c & 0xFFFFFF) | (Math.max(0, Math.min(255, Math.round((c >>> 24) * a))) << 24); }
     static float ease(float t) { t = Math.max(0, Math.min(1, t)); float u = 1 - t; return 1 - u * u * u; }
 
-    private static Bitmap grain;
+    static Bitmap grain;
     /** Vetas horizontales finas del aluminio cepillado. */
-    private static Bitmap grain() {
+    static Bitmap grain() {
         if (grain != null) return grain;
         int w = 256, h = 128;
         int[] px = new int[w * h];
@@ -79,10 +88,10 @@ final class Nx {
 
     /** Pinta una pieza de la carrocería: degradado, vetas y filo de luz. */
     static final class Body {
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), tex = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
+        final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), tex = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
             sh = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final boolean light;
-        private float top = Float.NaN, bot;
+        final boolean light;
+        float top = Float.NaN, bot;
         Body(boolean light) {
             this.light = light;
             tex.setShader(new BitmapShader(grain(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
@@ -101,16 +110,16 @@ final class Nx {
             if (y0 != top || y1 != bot) {
                 top = y0; bot = y1;
                 fill.setShader(new LinearGradient(0, y0, 0, y1,
-                    light ? new int[]{0xFFF7F8F9, 0xFFDADEE2, 0xFFC2C8CE} : new int[]{0xFF24272B, 0xFF131518, 0xFF08090A},
+                    Az.on ? light ? new int[]{0xFFF6F8F9, 0xFFE9EDEF, 0xFFDDE2E6} : new int[]{0xFF223479, 0xFF192661, 0xFF131D4C} : light ? new int[]{0xFFF7F8F9, 0xFFDADEE2, 0xFFC2C8CE} : new int[]{0xFF24272B, 0xFF131518, 0xFF08090A},
                     new float[]{0, 0.5f, 1}, Shader.TileMode.CLAMP));
             }
             c.drawPath(p, fill);
-            c.drawPath(p, tex);
+            if (!Az.on) c.drawPath(p, tex);
         }
         void edge(Canvas c, Path p) { c.drawPath(p, line); }
     }
 
-    private static final Paint T = new Paint(Paint.ANTI_ALIAS_FLAG);   // solo desde el hilo principal
+    static final Paint T = new Paint(Paint.ANTI_ALIAS_FLAG);   // solo desde el hilo principal
     static float text(Canvas c, String t, float x, float y, float size, int color, Typeface f, Paint.Align al) {
         T.setTypeface(f); T.setTextSize(size); T.setColor(color); T.setTextAlign(al);
         c.drawText(t, x, y, T);
@@ -126,9 +135,9 @@ final class Nx {
     }
 
     // ───────────────────────── iconos ─────────────────────────
-    private static final Paint I = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final Path IP = new Path();
-    private static final RectF IR = new RectF();
+    static final Paint I = new Paint(Paint.ANTI_ALIAS_FLAG);
+    static final Path IP = new Path();
+    static final RectF IR = new RectF();
 
     /** Iconos propios: trazo grueso de 2,2 sobre 24, con una sola parte en el color de acento. */
     static void icon(Canvas c, String n, float cx, float cy, float size, int col, int acc) {
@@ -226,16 +235,17 @@ final class Nx {
     // ───────────────────────── instrumento redondo ─────────────────────────
     /** El mando del clima hecho reloj: aro de aluminio, anillo rojo moleteado, esfera negra (igual de día y de noche). */
     static final class Knob {
-        private static final float A0 = 135, SW = 270;
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), ln = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-        private final Path tri = new Path();
-        private final Shader metal = new SweepGradient(0, 0, new int[]{0xFF8B9096, 0xFFF4F5F6, 0xFF767B81, 0xFFD9DCDF, 0xFF565A5F, 0xFFC6CACE, 0xFFFFFFFF, 0xFF7C8187, 0xFF8B9096},
+        static final float A0 = 135, SW = 270;
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), ln = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF r = new RectF();
+        final Path tri = new Path();
+        final Shader metal = new SweepGradient(0, 0, new int[]{0xFF8B9096, 0xFFF4F5F6, 0xFF767B81, 0xFFD9DCDF, 0xFF565A5F, 0xFFC6CACE, 0xFFFFFFFF, 0xFF7C8187, 0xFF8B9096},
             new float[]{0, 0.1f, 0.22f, 0.36f, 0.5f, 0.62f, 0.74f, 0.88f, 1});
-        private final Shader rubber = new LinearGradient(0, -98, 0, 98, new int[]{0xFFFF5A55, RED, 0xFFB4141C, 0xFF6D0A10}, new float[]{0, 0.3f, 0.7f, 1}, Shader.TileMode.CLAMP);
-        private final Shader face = new RadialGradient(0, -26, 104, new int[]{0xFF26292D, 0xFF101214, 0xFF050506}, new float[]{0, 0.55f, 1}, Shader.TileMode.CLAMP);
-        private final Shader gloss = new LinearGradient(0, -82, 0, -39, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+        final Shader rubber = new LinearGradient(0, -98, 0, 98, new int[]{0xFFFF5A55, RED, 0xFFB4141C, 0xFF6D0A10}, new float[]{0, 0.3f, 0.7f, 1}, Shader.TileMode.CLAMP);
+        final Shader face = new RadialGradient(0, -26, 104, new int[]{0xFF26292D, 0xFF101214, 0xFF050506}, new float[]{0, 0.55f, 1}, Shader.TileMode.CLAMP);
+        final Shader gloss = new LinearGradient(0, -82, 0, -39, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
 
+        boolean needle = true;
         /** Centrado en 0,0 con radio exterior 104. f: parte del recorrido 0…1; rot: giro del moleteado en grados. */
         void draw(Canvas c, float f, float rot, float alarm) {
             f = Math.max(0, Math.min(1, f));
@@ -273,10 +283,12 @@ final class Nx {
                 ln.setStrokeCap(Paint.Cap.BUTT);
             }
             // aguja corta, por fuera del número
+            if (needle) {
             c.save(); c.rotate(A0 + 90 + SW * f);
             tri.reset(); tri.moveTo(-3.6f, -52); tri.lineTo(3.6f, -52); tri.lineTo(1.3f, -80); tri.lineTo(-1.3f, -80); tri.close();
             p.setColor(0xFFFFFFFF); c.drawPath(tri, p);
             c.restore();
+            }
             r.set(-70, -81, 70, 4);
             p.setColor(0xFFFFFFFF); p.setShader(gloss); c.drawArc(r, 180, 180, false, p); p.setShader(null);
         }
@@ -286,7 +298,7 @@ final class Nx {
     abstract static class Piece extends View {
         final float k;
         final boolean light;
-        private long last;
+        long last;
         Piece(Context c, float k, boolean light) { super(c); this.k = k; this.light = light; }
         /** Segundos desde el dibujo anterior (acotado). */
         float dt() { long n = SystemClock.uptimeMillis(); float d = last == 0 ? 0.016f : Math.min(0.05f, (n - last) / 1000f); last = n; return d; }
@@ -298,8 +310,8 @@ final class Nx {
 
         // toques: zona, pulsación larga y respuesta
         int down = -1;
-        private boolean held;
-        private final Runnable hold = new Runnable() { public void run() {
+        boolean held;
+        final Runnable hold = new Runnable() { public void run() {
             if (down >= 0 && onHold(down)) { held = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); down = -1; invalidate(); }
         } };
         /** Zona tocable en (x, y), -2 = es parte de la pieza pero no hace nada, -1 = no es de la pieza (pasa al mapa). */
@@ -337,16 +349,16 @@ final class Nx {
 
     static final float DCX = 108, DR = 104, CONSOLE_VH = 250, CONSOLE_TOP = 156, DCY = 134;   // medidas dentro de la vista de la consola
 
-    static final class Console extends Piece {
-        private final List<Key> keys;
-        private final Body body;
-        private final Path shape = new Path(), rim = new Path(), seg = new Path();
-        private final PathMeasure pm = new PathMeasure(rim, false);
-        private final Paint lit = new Paint(Paint.ANTI_ALIAS_FLAG), g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-        private final float[] at = new float[2], tan = new float[2];
-        private float forW = -1;
-        private float intro = 1;
+    static class Console extends Piece {
+        final List<Key> keys;
+        final Body body;
+        final Path shape = new Path(), rim = new Path(), seg = new Path();
+        final PathMeasure pm = new PathMeasure(rim, false);
+        final Paint lit = new Paint(Paint.ANTI_ALIAS_FLAG), g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF r = new RectF();
+        final float[] at = new float[2], tan = new float[2];
+        float forW = -1;
+        float intro = 1;
 
         Console(Context c, float k, boolean light, List<Key> keys) {
             super(c, k, light);
@@ -358,7 +370,7 @@ final class Nx {
         /** Arranque: 0 = apagada … 1 = línea de luz completa. */
         void setIntro(float v) { intro = v; invalidate(); }
 
-        private void build(float w, float h) {
+        void build(float w, float h) {
             forW = w;
             float R = DR + 9, f = 20, yl = CONSOLE_TOP, dy = yl - f - DCY, dx = (float) Math.sqrt((R + f) * (R + f) - dy * dy);
             float fx = DCX + dx, fy = yl - f, tilt = (float) Math.toDegrees(Math.atan2(dy, dx));
@@ -380,7 +392,7 @@ final class Nx {
             pm.setPath(rim, false);
         }
 
-        private float x0() { return DCX + DR + 34; }
+        float x0() { return DCX + DR + 34; }
 
         @Override void paint(Canvas c, float w, float h) {
             if (w != forW) build(w, h);
@@ -435,7 +447,7 @@ final class Nx {
         @Override boolean onHold(int z) { if (keys.get(z).hold == null) return false; keys.get(z).hold.run(); return true; }
     }
 
-    private static final Path AR = new Path();
+    static final Path AR = new Path();
     /** La flecha roja de LH's Track. */
     static void arrow(Canvas c, float x, float y, float deg, float z) {
         c.save(); c.translate(x, y); c.rotate(deg); c.scale(z, z);
@@ -447,33 +459,58 @@ final class Nx {
 
     // ───────────────────────── velocímetro ─────────────────────────
     static final float DV = 236;   // lado de la vista (el centro va en 108,124)
-    static final class Dial extends Piece {
-        private final Knob knob = new Knob();
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float goal, val, sweep = -1, alarm, sign;
-        private boolean ok, mph, over;
-        private int limit, shown;
-        private final Runnable tap, hold;
+    static class Dial extends Piece {
+        final Knob knob = new Knob();
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float goal, val, sweep = -1, alarm, sign;
+        boolean ok, mph, over;
+        int limit, shown;
+        final Runnable tap, hold;
         Dial(Context c, float k, boolean mph, Runnable tap, Runnable hold) { super(c, k, false); this.mph = mph; this.tap = tap; this.hold = hold; }
-        void setSpeed(float v, boolean fix) { float t = fix ? Math.max(0, v) : 0; if (t == goal && fix == ok) return; goal = t; ok = fix; invalidate(); }
+        // qué enseña (ya no es un velocímetro): lo elige el usuario
+        static final int COST = 0, CLOCK = 1, LIMIT = 2, OIL = 3;
+        int mode = COST; String big = "––", unit = "", top = "";
+        void setInfo(int mode, String big, String unit, String top, float frac) {
+            this.mode = mode; this.big = big; this.unit = unit; this.top = top; goal = Math.max(0, Math.min(1, frac)); invalidate();
+        }
+        /** Contenido centrado en (0,0) para una esfera de radio 60. */
+        void face(Canvas c, int ink, int soft, int acc, boolean marks) {
+            if (mode == CLOCK) {
+                java.util.Calendar q = java.util.Calendar.getInstance(); float m = q.get(java.util.Calendar.MINUTE) + q.get(java.util.Calendar.SECOND) / 60f, hr = q.get(java.util.Calendar.HOUR) + m / 60f;
+                p.setShader(null); p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND);
+                for (int i = 0; i < 12; i++) { boolean h3 = i % 3 == 0; c.save(); c.rotate(i * 30); p.setColor(h3 ? ink : soft); p.setStrokeWidth(h3 ? 5 : 3); c.drawLine(0, -65, 0, h3 ? -54 : -59, p); c.restore(); }
+                c.save(); c.rotate(hr * 30); p.setColor(ink); p.setStrokeWidth(9); c.drawLine(0, 6, 0, -32, p); c.restore();
+                c.save(); c.rotate(m * 6); p.setStrokeWidth(6); c.drawLine(0, 8, 0, -50, p); c.restore();
+                p.setStyle(Paint.Style.FILL); p.setColor(acc); c.drawCircle(0, 0, 7, p); p.setStrokeCap(Paint.Cap.BUTT);
+                return;
+            }
+            if (mode == LIMIT) {
+                boolean has = limit > 0; int ring = has ? 0xFFD8262C : alpha(soft, 0.5f);
+                p.setShader(null); p.setStyle(Paint.Style.FILL); p.setColor(has ? over ? 0xFFD8262C : 0xFFFFFFFF : 0); if (has) c.drawCircle(0, 0, 62, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(13); p.setColor(over && has ? 0xFFFFFFFF : ring); c.drawCircle(0, 0, 54, p); p.setStyle(Paint.Style.FILL);
+                if (has) text(c, String.valueOf(limit), 0, 20, limit > 99 ? 50 : 60, over ? 0xFFFFFFFF : 0xFF101215, bold(), Paint.Align.CENTER);
+                else { text(c, "sin", 0, -1, 21, soft, semi(), Paint.Align.CENTER); text(c, "límite", 0, 21, 21, soft, semi(), Paint.Align.CENTER); }
+                return;
+            }
+            float z = 50; while (z > 24 && width(big, z, bold()) > 108) z -= 1;
+            text(c, top, 0, -24, 17, soft, semi(), Paint.Align.CENTER); text(c, big, 0, 17, z, ink, bold(), Paint.Align.CENTER); text(c, unit, 0, 40, 17, soft, semi(), Paint.Align.CENTER);
+        }
         void setLimit(int l, boolean o) { if (l == limit && o == over) return; limit = l; over = o; if (l > 0) shown = l; invalidate(); }
         /** Barrido de agujas al dar el contacto: 0…1 (-1 = no). */
         void setSweep(float v) { sweep = v; invalidate(); }
         @Override void paint(Canvas c, float w, float h) {
             float dt = dt();
             val = to(val, goal, dt, 0.28f);
-            alarm = to(alarm, over && ok ? 1 : 0, dt, 0.2f);
+            alarm = to(alarm, over && limit > 0 ? 1 : 0, dt, 0.2f);
             sign = to(sign, limit > 0 ? 1 : 0, dt, 0.12f);
-            float max = mph ? 140 : 200, f = val / max;
+            boolean ring = mode == COST || mode == OIL; float f = ring ? val : 0;
             if (sweep >= 0) f = Math.max(f, (float) Math.sin(Math.PI * Math.min(1, sweep)));
             float beat = alarm > 0 ? alarm * (0.6f + 0.4f * (float) Math.sin(SystemClock.uptimeMillis() / 160.0)) : 0;
             c.save(); c.translate(DCX, 124);
-            knob.draw(c, f, f * 270, beat);
-            String n = ok || sweep >= 0 && sweep < 1 ? String.valueOf(Math.round(sweep >= 0 && sweep < 1 ? f * max : val)) : "––";
-            text(c, n, 0, 20, n.length() > 2 ? 62 : 70, 0xFFFFFFFF, bold(), Paint.Align.CENTER);
-            text(c, mph ? "mph" : "km/h", 0, 42, 18, 0xFFB4B9BF, med(), Paint.Align.CENTER);
+            knob.needle = ring || sweep >= 0; knob.draw(c, f, f * 270, beat);
+            face(c, 0xFFFFFFFF, 0xFFB4B9BF, RED, ring);
             c.restore();
-            if (sign > 0.01f) {   // señal de límite, prendida al aro
+            if (sign > 0.01f && mode != LIMIT) {   // señal de límite, prendida al aro
                 c.save(); c.translate(DCX + 84, 124 - 84); float z = sign * (1 + 0.1f * beat); c.scale(z, z);
                 p.setStyle(Paint.Style.FILL); p.setColor(0x66000000); c.drawCircle(0, 2.5f, 32.5f, p);
                 p.setColor(over ? RED : 0xFFFFFFFF); c.drawCircle(0, 0, 31, p);
@@ -481,7 +518,7 @@ final class Nx {
                 text(c, String.valueOf(shown), 0, 10, shown > 99 ? 25 : 29, over ? 0xFFFFFFFF : 0xFF101215, bold(), Paint.Align.CENTER);
                 c.restore();
             }
-            if (val != goal || alarm > 0 || sign != (limit > 0 ? 1 : 0)) again(); else rest();
+            if (val != goal || alarm > 0 || sign != (limit > 0 ? 1 : 0)) again(); else { rest(); if (mode == CLOCK) postInvalidateDelayed(5000); }
         }
         @Override int hit(float x, float y) { return Math.hypot(x - DCX, y - 124) <= DR ? 0 : -1; }
         @Override void onTap(int z) { tap.run(); }
@@ -489,16 +526,16 @@ final class Nx {
     }
 
     // ───────────────────────── reloj colgante ─────────────────────────
-    static final class Clock extends Piece {
+    static class Clock extends Piece {
         String time = "", date = "", temp = "", trip = "", ampm = "";
-        private String was = "";
-        private long flip;
-        private final Body body;
-        private final Path shape = new Path(), rim = new Path();
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-        private float fw = -1;
-        private final Runnable tap;
+        String was = "";
+        long flip;
+        final Body body;
+        final Path shape = new Path(), rim = new Path();
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF r = new RectF();
+        float fw = -1;
+        final Runnable tap;
         Clock(Context c, float k, boolean light, Runnable tap) { super(c, k, light); body = new Body(light); this.tap = tap; }
         void set(String time, String ampm, String date, String temp, String trip) {
             if (!time.equals(this.time)) { was = this.time; this.time = time; flip = SystemClock.uptimeMillis(); }
@@ -558,15 +595,15 @@ final class Nx {
     interface Pick { void on(int i); }
 
     /** Regleta pegada al borde derecho: acercar, alejar, centrar, casa y día/noche. */
-    static final class Strip extends Piece {
-        private final String[] ic;
-        private final float[] p;
-        private final Pick tap, hold;
-        private final Body body;
-        private final Path shape = new Path(), rim = new Path();
-        private final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-        private float fh = -1;
+    static class Strip extends Piece {
+        final String[] ic;
+        final float[] p;
+        final Pick tap, hold;
+        final Body body;
+        final Path shape = new Path(), rim = new Path();
+        final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF r = new RectF();
+        float fh = -1;
         Strip(Context c, float k, boolean light, String[] ic, Pick tap, Pick hold) { super(c, k, light); this.ic = ic; p = new float[ic.length]; this.tap = tap; this.hold = hold; body = new Body(light); }
         void setIcon(int i, String n) { ic[i] = n; invalidate(); }
         @Override void paint(Canvas c, float w, float h) {
@@ -597,13 +634,13 @@ final class Nx {
 
     // ───────────────────────── brújula ─────────────────────────
     interface Num { float get(); }
-    private static final String[] WIND = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
+    static final String[] WIND = {"N", "NE", "E", "SE", "S", "SO", "O", "NO"};
     /** Cinta de rumbo pegada arriba a la izquierda, como la de un avión: se desliza con el giro del coche. */
-    static final class Compass extends Piece {
-        private final Num dir; private final Runnable tap, hold; private final Body body;
-        private final Path shape = new Path(), rim = new Path(), clip = new Path();
-        private final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float cur = Float.NaN, fw = -1;
+    static class Compass extends Piece {
+        final Num dir; final Runnable tap, hold; final Body body;
+        final Path shape = new Path(), rim = new Path(), clip = new Path();
+        final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float cur = Float.NaN, fw = -1;
         Compass(Context c, float k, boolean light, Num dir, Runnable tap, Runnable hold) { super(c, k, light); this.dir = dir; this.tap = tap; this.hold = hold; body = new Body(light); }
         @Override void paint(Canvas c, float w, float h) {
             float W = w - 12, H = h - 12, q = 22;
@@ -634,7 +671,7 @@ final class Nx {
     // ───────────────────────── reproductor ─────────────────────────
     interface Track { boolean has(); String title(); String artist(); Bitmap cover(); boolean playing(); float progress(); }
 
-    private static final Path CP = new Path();
+    static final Path CP = new Path();
     static void cover(Canvas c, Bitmap b, float x, float y, float z, float q, boolean light) {
         IR.set(x, y, x + z, y + z);
         CP.reset(); CP.addRoundRect(IR, q, q, Path.Direction.CW);
@@ -648,14 +685,14 @@ final class Nx {
     }
 
     static final class Player extends Piece {
-        private final Track t; private final Pick tap; private final Runnable hold; private final Body body;
-        private final Path shape = new Path(), rim = new Path();
-        private final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-        private final float[] p = new float[4];
-        private float fw = -1;
+        final Track t; final Pick tap; final Runnable hold; final Body body;
+        final Path shape = new Path(), rim = new Path();
+        final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF r = new RectF();
+        final float[] p = new float[4];
+        float fw = -1;
         Player(Context c, float k, boolean light, Track t, Pick tap, Runnable hold) { super(c, k, light); this.t = t; this.tap = tap; this.hold = hold; body = new Body(light); }
-        private float bx(int i, float w) { return w - 160 + (i - 1) * 56; }
+        float bx(int i, float w) { return w - 160 + (i - 1) * 56; }
         @Override void paint(Canvas c, float w, float h) {
             float x0 = 14, y0 = 14, y1 = h - 14, q = 24;
             if (fw != w) { fw = w; for (Path a : new Path[]{shape, rim}) { a.reset(); a.moveTo(w + 4, y0); a.lineTo(x0 + q, y0); a.quadTo(x0, y0, x0, y0 + q); a.lineTo(x0, y1 - q); a.quadTo(x0, y1, x0 + q, y1); a.lineTo(w + 4, y1); } shape.close(); }
@@ -696,6 +733,7 @@ final class Nx {
 
     /** Fondo de las pantallas completas: la misma chapa de la consola con la línea roja arriba. */
     static void sheet(Canvas c, Body b, Path p, float w, float h) {
+        if (Az.on) { Az.plain(c, w, h, b.light); return; }
         p.reset(); p.moveTo(-2, -2); p.lineTo(w + 2, -2); p.lineTo(w + 2, h + 2); p.lineTo(-2, h + 2); p.close();
         b.draw(c, p, 0, h);
         I.setShader(null); I.setStyle(Paint.Style.FILL); I.setColor(RED); c.drawRect(0, 0, w, 3, I);
@@ -706,20 +744,20 @@ final class Nx {
     }
     static void pill(Canvas c, float x, float y, float w, float h, int col) { I.setShader(null); I.setStyle(Paint.Style.FILL); I.setColor(col); IR.set(x, y, x + w, y + h); c.drawRoundRect(IR, h * 0.32f, h * 0.32f, I); }
 
-    static final class TripView extends Piece {
+    static class TripView extends Piece {
         final List<Trip> list; int sel;
-        String title, note; float price; int range = -1; Runnable fix;
-        private final Runnable close, fuel;
-        private final Body body; private final Path bg = new Path(); private final Knob a = new Knob(), b = new Knob();
-        private final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF();
-        private long t0; private float vl, vs, vk, ve, bars;
+        String title, note; float price; int range = -1; Runnable fix, fixKm;
+        final Runnable close, fuel;
+        final Body body; final Path bg = new Path(); final Knob a = new Knob(), b = new Knob();
+        final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); final RectF r = new RectF();
+        long t0; float vl, vs, vk, ve, bars;
         TripView(Context c, float k, boolean light, List<Trip> list, String title, String note, float price, Runnable close, Runnable fuel) {
             super(c, k, light); this.list = list; sel = list.size() - 1; this.title = title; this.note = note; this.price = price; this.close = close; this.fuel = fuel; body = new Body(light);
         }
         static final int N = 9;
-        private int first() { return Math.max(0, list.size() - N); }
-        private float bw(float w) { return (w - 80) / N; }
-        private void gauge(Canvas c, Knob q, float x, float y, float f, String v, String u, String n) {
+        int first() { return Math.max(0, list.size() - N); }
+        float bw(float w) { return (w - 80) / N; }
+        void gauge(Canvas c, Knob q, float x, float y, float f, String v, String u, String n) {
             c.save(); c.translate(x, y); c.scale(0.94f, 0.94f); q.draw(c, f, f * 270, 0);
             text(c, v, 0, 16, 52, 0xFFFFFFFF, bold(), Paint.Align.CENTER); text(c, u, 0, 40, 19, 0xFFB4B9BF, med(), Paint.Align.CENTER); c.restore();
             text(c, n, x, y + 124, 20, ink(light), semi(), Paint.Align.CENTER);
@@ -745,7 +783,7 @@ final class Nx {
             text(c, dur(t.min), 40, 272, 30, ink(light), semi(), Paint.Align.LEFT);
             if (range > 0) text(c, "Te quedan " + range + " km de gasoil", 40, 304, 21, soft(light), med(), Paint.Align.LEFT);
             float gx = w - 560;
-            gauge(c, a, gx, 196, vl / 12f, String.format(ES, "%.1f", vl), "L/100", fix != null && !t.live ? "Consumo (toca y corrige)" : "Consumo medio");
+            gauge(c, a, gx, 196, vl / 12f, String.format(ES, "%.1f", vl), "L/100", fix != null && !t.live ? "Consumo (toca)" : "Consumo medio");
             gauge(c, b, gx + 222, 196, vs / 140f, String.valueOf(Math.round(vs)), "km/h", "Velocidad media");
             float ex = gx + 348;
             text(c, String.format(ES, "%.2f €", ve), ex, 176, 48, ink(light), bold(), Paint.Align.LEFT);
@@ -775,31 +813,34 @@ final class Nx {
             if (list.isEmpty()) return -2;
             float ex = w - 212; if (x > ex - 10 && y > 214 && y < 292) return 2;
             if (fix != null && !list.get(sel).live && Math.hypot(x - (w - 560), y - 196) < 100) return 3;
+            if (fixKm != null && !list.get(sel).live && x < w - 680 && y > 110 && y < 290) return 4;
             if (y > 400 && x > 40) { int i = first() + (int) ((x - 40) / bw(w)); if (i < list.size()) return 100 + i; }
             return -2;
         }
-        @Override void onTap(int z) { if (z == 1) close.run(); else if (z == 2) fuel.run(); else if (z == 3) fix.run(); else { sel = z - 100; invalidate(); } }
+        @Override void onTap(int z) { if (z == 1) close.run(); else if (z == 2) fuel.run(); else if (z == 3) fix.run(); else if (z == 4) fixKm.run(); else { sel = z - 100; invalidate(); } }
     }
 
     // ───────────────────────── surtidor ─────────────────────────
     interface Price { void set(float p); }
     /** Precio del litro como en el surtidor: cifras que ruedan y teclas grandes para ponerlo con un dedo. */
-    static final class Pump extends Piece {
-        private int v; private boolean fresh = true; private final String title, sub; private final Price ok; private final Runnable close;
-        private final Body body; private final Path bg = new Path(); private final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF();
-        private final float[] roll = new float[4];
+    static class Pump extends Piece {
+        int v; boolean fresh = true; final String title, sub; final Price ok; final Runnable close;
+        final Body body; final Path bg = new Path(); final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); final RectF r = new RectF();
+        final float[] roll = new float[4];
         /** Modo consumo: 00,0 L/100 en vez de 0,000 €/L. */
-        boolean cons;
-        private int nd() { return cons ? 3 : 4; }
-        private float val() { return cons ? v / 10f : v / 1000f; }
-        private boolean good() { return cons ? v >= 20 && v <= 300 : v >= 300 && v < 5000; }
-        Pump cons(float l100) { cons = true; v = Math.max(0, Math.min(999, Math.round(l100 * 10))); return this; }
+        int kind;   // 0 precio (0,000), 1 consumo (00,0), 2 kilómetros (000,0)
+        int nd() { return kind == 1 ? 3 : 4; }
+        int comma() { return kind == 0 ? 1 : kind == 1 ? 2 : 3; }
+        String unit() { return kind == 0 ? "€/L" : kind == 1 ? "L/100 km" : "km"; }
+        float val() { return kind == 0 ? v / 1000f : v / 10f; }
+        boolean good() { return kind == 0 ? v >= 300 && v < 5000 : kind == 1 ? v >= 20 && v <= 300 : v >= 1; }
+        Pump kind(int t, float x) { kind = t; v = Math.max(0, Math.min(t == 1 ? 999 : 9999, Math.round(x * 10))); return this; }
         Pump(Context c, float k, boolean light, String title, String sub, float p, Price ok, Runnable close) {
             super(c, k, light); this.title = title; this.sub = sub; v = Math.max(0, Math.min(9999, Math.round(p * 1000))); this.ok = ok; this.close = close; body = new Body(light);
         }
-        private int digit(int i) { int d = v; for (int j = nd() - 1; j > i; j--) d /= 10; return d % 10; }
-        private static final String[] K = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"};
-        private float kx(float w) { return w - 400; }
+        int digit(int i) { int d = v; for (int j = nd() - 1; j > i; j--) d /= 10; return d % 10; }
+        static final String[] K = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"};
+        float kx(float w) { return w - 400; }
         @Override void paint(Canvas c, float w, float h) {
             sheet(c, body, bg, w, h);
             text(c, title, 48, 92, 42, ink(light), bold(), Paint.Align.LEFT);
@@ -807,7 +848,7 @@ final class Nx {
             float dt = dt(); boolean busy = false, good = good();
             float dw = 100, x = 48, y = 176, dh = 156;
             for (int i = 0; i < nd(); i++) {
-                if (i == (cons ? 2 : 1)) { text(c, ",", x + 1, y + 124, 90, ink(light), bold(), Paint.Align.LEFT); x += 28; }
+                if (i == comma()) { text(c, ",", x + 1, y + 124, 90, ink(light), bold(), Paint.Align.LEFT); x += 28; }
                 float goal = digit(i); roll[i] = to(roll[i], goal, dt, 0.09f); if (roll[i] != goal) busy = true;
                 g.setShader(new LinearGradient(0, y, 0, y + dh, new int[]{0xFF000000, 0xFF25282C, 0xFF000000}, new float[]{0, 0.5f, 1}, Shader.TileMode.CLAMP)); g.setColor(0xFFFFFFFF);
                 r.set(x, y, x + dw, y + dh); c.drawRoundRect(r, 14, 14, g); g.setShader(null);
@@ -816,9 +857,9 @@ final class Nx {
                 for (int d = -1; d <= 1; d++) { int n = lo + d; if (n < 0 || n > 9) continue; float yy = y + 122 + (d - fr) * 140; text(c, String.valueOf(n), x + dw / 2, yy, 124, alpha(i == nd() - 1 ? 0xFFFF6A66 : 0xFFFFFFFF, Math.max(0, 1 - Math.abs(d - fr) * 0.8f)), bold(), Paint.Align.CENTER); }
                 c.restore(); x += dw + 8;
             }
-            text(c, cons ? "L/100 km" : "€/L", 52, y + dh + 44, 32, soft(light), semi(), Paint.Align.LEFT);
+            text(c, unit(), 52, y + dh + 44, 32, soft(light), semi(), Paint.Align.LEFT);
             pill(c, 48, h - 118, 300, 78, !good ? alpha(RED, 0.35f) : down == 50 ? RED_LO : RED);
-            text(c, cons ? "Guardar" : "Guardar precio", 198, h - 69, 29, 0xFFFFFFFF, bold(), Paint.Align.CENTER);
+            text(c, kind != 0 ? "Guardar" : "Guardar precio", 198, h - 69, 29, 0xFFFFFFFF, bold(), Paint.Align.CENTER);
             pill(c, 362, h - 118, 170, 78, down == 51 ? RED : light ? 0x1F000000 : 0x24FFFFFF);
             text(c, "Ahora no", 447, h - 69, 26, down == 51 ? 0xFFFFFFFF : ink(light), semi(), Paint.Align.CENTER);
             float kx = kx(w), kw = 116, kh = (h - 80) / 4;
@@ -840,17 +881,17 @@ final class Nx {
         @Override void onTap(int z) {
             if (z == 51) close.run();
             else if (z == 50) { if (good()) { close.run(); ok.set(val()); } }
-            else { if ("del".equals(K[z])) { v = v / 10; fresh = false; } else { int d = K[z].charAt(0) - '0'; v = fresh ? d : v % (cons ? 100 : 1000) * 10 + d; fresh = false; } invalidate(); }
+            else { if ("del".equals(K[z])) { v = v / 10; fresh = false; } else { int d = K[z].charAt(0) - '0'; v = fresh ? d : v % (kind == 1 ? 100 : 1000) * 10 + d; fresh = false; } invalidate(); }
         }
     }
 
     // ───────────────────────── música a pantalla completa ─────────────────────────
     interface Seek { void to(float f); }
     static final class Deck extends Piece {
-        private final Track t; private final Pick tap; private final Seek seek; private final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF();
-        private final float[] p = new float[5]; private float drag = -1;
+        final Track t; final Pick tap; final Seek seek; final Paint g = new Paint(Paint.ANTI_ALIAS_FLAG); final RectF r = new RectF();
+        final float[] p = new float[5]; float drag = -1;
         Deck(Context c, float k, boolean light, Track t, Pick tap, Seek seek) { super(c, k, light); this.t = t; this.tap = tap; this.seek = seek; }
-        private float cz(float h) { return Math.min(300, h - 250); }
+        float cz(float h) { return Math.min(300, h - 250); }
         @Override void paint(Canvas c, float w, float h) {
             boolean has = t.has(), on = has && t.playing(); float z = cz(h), x = (w - z) / 2, y = 0;
             cover(c, has ? t.cover() : null, x, y, z, 24, light);
@@ -875,7 +916,7 @@ final class Nx {
 
     /** Fila de carpeta o canción. */
     static final class Row extends View {
-        private final float k; private final boolean light; String title = "", sub = ""; boolean folder, on;
+        final float k; final boolean light; String title = "", sub = ""; boolean folder, on;
         Row(Context c, float k, boolean light) { super(c); this.k = k; this.light = light; }
         @Override protected void onDraw(Canvas c) {
             c.save(); c.scale(k, k); float w = getWidth() / k, h = getHeight() / k;
