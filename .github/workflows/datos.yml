@@ -20,5 +20,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q duckdb
       - run: cd /tmp && python3 -u $GITHUB_WORKSPACE/.github/datos/destinos.py destinos.db 2>&1 | tee registro.txt
-      - uses: actions/upload-artifact@v4
-        with: { name: crudo, path: "/tmp/*.parquet", retention-days: 3 }
+      - name: Paquetes
+        run: |
+          set -e; cd /tmp; zip -q -9 LHs-Track-destinos.zip destinos.db; ls -la *.zip
+          M=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          curl -sSL $M/tts-models/sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2 | tar xj; curl -sSL $M/asr-models/sherpa-onnx-nemo-fast-conformer-ctc-es-1424-int8.tar.bz2 | tar xj
+          mkdir -p voz/tts voz/asr; cp sherpa-onnx-supertonic*/{*.onnx,*.json,*.bin,LICENSE} voz/tts/; cp sherpa-onnx-nemo-fast*/{model.int8.onnx,tokens.txt} voz/asr/
+          echo "Dictado: NVIDIA stt_es_fastconformer_hybrid_large_pc (CC-BY-4.0), convertido por sherpa-onnx. Voz: Supertonic 2, de Supertone." > voz/CREDITOS.txt
+          zip -q -r -6 LHs-Track-voz.zip voz; ls -la *.zip
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp; gh release view datos -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create datos -R $GITHUB_REPOSITORY --title "Datos de LH's Track" --notes "Voz natural, dictado y destinos de España. La app los descarga sola; también valen copiados a Download o a un USB, sin descomprimir. Destinos: Overture Maps Foundation, © colaboradores de OpenStreetMap, direcciones de CNIG/CartoCiudad (CC BY 4.0)." --prerelease --latest=false
+          gh release upload datos -R $GITHUB_REPOSITORY LHs-Track-destinos.zip LHs-Track-voz.zip --clobber
