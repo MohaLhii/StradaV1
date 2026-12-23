@@ -226,6 +226,23 @@ final class Nx {
             p.setStyle(Paint.Style.FILL); p.setColor(acc);
             c.drawRect(5.9f, 4.9f, 10.2f, 9, p); c.drawRect(10.2f, 9, 15, 13.1f, p); c.drawRect(15, 4.9f, 19.6f, 9, p);
         } else if ("phone".equals(n)) { r.set(6.5f, 2.5f, 17.5f, 21.5f); c.drawRoundRect(r, 2.8f, 2.8f, p); p.setColor(acc); c.drawLine(10.6f, 18, 13.4f, 18, p);
+        } else if ("mic".equals(n)) {
+            r.set(8.2f, 2.2f, 15.8f, 14.2f); p.setStyle(Paint.Style.FILL); p.setColor(acc); c.drawRoundRect(r, 3.8f, 3.8f, p);
+            p.setStyle(Paint.Style.STROKE); p.setColor(col); r.set(4.6f, 3.4f, 19.4f, 17.8f); c.drawArc(r, 12, 156, false, p);
+            c.drawLine(12, 17.8f, 12, 21.4f, p); c.drawLine(8.2f, 21.6f, 15.8f, 21.6f, p);
+        } else if ("kbd".equals(n)) {
+            r.set(1.8f, 5, 22.2f, 19); c.drawRoundRect(r, 2.8f, 2.8f, p); p.setStyle(Paint.Style.FILL);
+            for (int i = 0; i < 4; i++) c.drawCircle(6 + i * 4, 9.6f, 1.25f, p);
+            p.setStyle(Paint.Style.STROKE); p.setColor(acc); c.drawLine(8, 14.6f, 16, 14.6f, p);
+        } else if ("work".equals(n)) {
+            r.set(2.6f, 7.4f, 21.4f, 20.2f); c.drawRoundRect(r, 2.4f, 2.4f, p);
+            a.moveTo(8.4f, 7.2f); a.lineTo(8.4f, 3.8f); a.lineTo(15.6f, 3.8f); a.lineTo(15.6f, 7.2f); c.drawPath(a, p);
+            c.drawLine(3, 13, 9.4f, 13, p); c.drawLine(14.6f, 13, 21, 13, p); p.setColor(acc); p.setStrokeWidth(3); c.drawLine(12, 12, 12, 14.4f, p);
+        } else if ("pin".equals(n)) {
+            a.moveTo(12, 22); a.cubicTo(7.4f, 16.6f, 4.6f, 13.4f, 4.6f, 9.4f); a.cubicTo(4.6f, 5.2f, 7.8f, 2.2f, 12, 2.2f); a.cubicTo(16.2f, 2.2f, 19.4f, 5.2f, 19.4f, 9.4f); a.cubicTo(19.4f, 13.4f, 16.6f, 16.6f, 12, 22); a.close(); c.drawPath(a, p);
+            p.setColor(acc); p.setStyle(Paint.Style.FILL); c.drawCircle(12, 9.4f, 2.9f, p);
+        } else if ("recent".equals(n)) {
+            c.drawCircle(12, 12, 9, p); p.setColor(acc); a.moveTo(12, 6.8f); a.lineTo(12, 12.4f); a.lineTo(15.6f, 14.4f); c.drawPath(a, p);
         } else {   // cualquier otra función
             c.drawCircle(12, 12, 8.6f, p); p.setColor(acc); p.setStyle(Paint.Style.FILL); c.drawCircle(12, 12, 3.2f, p);
         }

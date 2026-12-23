@@ -10,7 +10,7 @@ public class CarInfoService extends Service {
     static boolean on;
     public void onCreate() { super.onCreate(); if (on) return; on = true; new Thread() { public void run() { try { java.net.ServerSocket ss = new java.net.ServerSocket(1555); while (true) { final java.net.Socket k = ss.accept(); new Thread() { public void run() { try { serve(k.getOutputStream()); } catch (Exception e) { } } }.start(); } } catch (Exception e) { } } }.start(); }
     static void serve(OutputStream o) throws Exception {
-        String[][] q = {{"Camino de la playa", "Grupo de prueba"}, {"Episodio 12: todo lo que nunca te contaron sobre las carreteras", "Podcast de prueba"}};
+        String[][] q = {{"Camino de la playa", "Lista para viajar"}, {"Episodio 12: todo lo que nunca te contaron sobre las carreteras", "En ruta"}};
         for (int i = 0; ; i++) {
             String[] z = q[i % 2]; long d = i % 2 == 0 ? 214000 : 3125000;
             frame(o, 10, f(0, f(0, n(77 + i, 8)), t(1, z[0]), f(4, n(d, 4)), t(12, z[1])), f(1, f(0, n(1, 1)), f(1, n(d / 3, 4))));

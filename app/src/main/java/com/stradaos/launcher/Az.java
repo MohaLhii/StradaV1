@@ -72,6 +72,7 @@ final class Az {
         }
     }
     static void relief(Canvas c, String n, float cx, float cy, float size, boolean l, float a) {
+        if (!on) { Nx.icon(c, n, cx, cy, size * 0.88f, Nx.ink(l), Nx.RED); return; }
         String k = "aa".equals(n) ? "carplay" : "nav_home".equals(n) ? "home" : n;
         Bitmap b = img("i_" + k, l);
         if (b == null) b = img("i_app", l);
@@ -599,19 +600,19 @@ final class Az {
             if (bar > 0.01f) { G.setShader(null); G.setStyle(Paint.Style.FILL); G.setColor(Nx.alpha(hotInk(), 0.25f)); R.set(ax + 12, ay + az - 13, ax + az - 12, ay + az - 7); c.drawRoundRect(R, 3, 3, G); G.setColor(hotInk()); R.right = R.left + Math.max(6, (az - 24) * bar); c.drawRoundRect(R, 3, 3, G); }
             // distancia y calle
             float x = ax + az, rw = next.length() > 0 ? 128 : 0, mw = w - 8 - x - rw, mh = 78; slab(c, x, ay, mw, mh, 1, light);
-            float in = Nx.ease(flip), dw = Nx.width(dist, 46, Nx.bold()); t(c, dist, x + 18, ay + 57, 46, ink(light), Nx.bold(), Paint.Align.LEFT);
-            float tx = x + 18 + Math.max(dw, 96) + 20, tw = x + mw - 14 - tx; G.setColor(Nx.alpha(ink(light), 0.16f)); c.drawRect(tx - 11, ay + 16, tx - 9, ay + mh - 14, G);
+            float in = Nx.ease(flip), dw = Nx.width(dist, 46, Nx.bold()); t(c, dist, x + 18, ay + 57, 46, Nx.ink(light), Nx.bold(), Paint.Align.LEFT);
+            float tx = x + 18 + Math.max(dw, 96) + 20, tw = x + mw - 14 - tx; G.setColor(Nx.alpha(Nx.ink(light), 0.16f)); c.drawRect(tx - 11, ay + 16, tx - 9, ay + mh - 14, G);
             c.save(); c.clipRect(tx, ay, tx + tw, ay + mh); float dy = (1 - in) * 26; float sy = verb.length() > 0 ? ay + 62 : ay + 50, sx = tx;
-            if (verb.length() > 0) t(c, Nx.fit(verb, 20, Nx.semi(), tw), tx, ay + 29 + dy, 20, Nx.alpha(soft(light), in), Nx.semi(), Paint.Align.LEFT);
+            if (verb.length() > 0) t(c, Nx.fit(verb, 20, Nx.semi(), tw), tx, ay + 29 + dy, 20, Nx.alpha(Nx.soft(light), in), Nx.semi(), Paint.Align.LEFT);
             if (ref.length() > 0) sx += sign(c, ref, tx, sy + 6 + dy, 22) + 10;
-            float room = tx + tw - sx, z = 32; while (z > 23 && Nx.width(street, z, Nx.bold()) > room) z -= 1; t(c, Nx.fit(street, z, Nx.bold(), room), sx, sy + dy, z, Nx.alpha(ink(light), in), Nx.bold(), Paint.Align.LEFT); c.restore();
-            if (rw > 0) { float nx = w - 8 - rw; slab(c, nx, ay, rw, mh, 2, light); t(c, "luego", nx + rw / 2, ay + 19, 14, soft(light), Nx.semi(), Paint.Align.CENTER); turn(c, nIcon, 0, nx + 32, ay + 48, 44, ink(light), light ? 0xFFFFFFFF : 0xFF1D2C66); t(c, next, nx + 58, ay + 54, next.length() > 5 ? 15 : 18, ink(light), Nx.bold(), Paint.Align.LEFT); }
+            float room = tx + tw - sx, z = 32; while (z > 23 && Nx.width(street, z, Nx.bold()) > room) z -= 1; t(c, Nx.fit(street, z, Nx.bold(), room), sx, sy + dy, z, Nx.alpha(Nx.ink(light), in), Nx.bold(), Paint.Align.LEFT); c.restore();
+            if (rw > 0) { float nx = w - 8 - rw; slab(c, nx, ay, rw, mh, 2, light); t(c, "luego", nx + rw / 2, ay + 19, 14, Nx.soft(light), Nx.semi(), Paint.Align.CENTER); turn(c, nIcon, 0, nx + 32, ay + 48, 44, Nx.ink(light), light ? 0xFFFFFFFF : 0xFF1D2C66); t(c, next, nx + 58, ay + 54, next.length() > 5 ? 15 : 18, Nx.ink(light), Nx.bold(), Paint.Align.LEFT); }
             // llegada
             float by = ay + mh, bh = az - mh, cw = 58, ww = warn.length() > 0 ? Math.min(220, Nx.width(warn, 19, Nx.bold()) + 34) : 0, iw = w - 8 - x - cw - ww; slab(c, x, by, iw, bh, 2, light);
-            float ty = by + bh / 2 + 8, px = x + 18; px += t(c, clock, px, ty, 26, ink(light), Nx.bold(), Paint.Align.LEFT) + 8; px += t(c, "llegada", px, ty, 17, soft(light), Nx.med(), Paint.Align.LEFT) + 24;
-            px += t(c, left, px, ty, 24, delay ? (light ? 0xFFB4541A : 0xFFFFB454) : ink(light), Nx.semi(), Paint.Align.LEFT) + 24; if (px + Nx.width(km, 24, Nx.semi()) < x + iw - 10) t(c, km, px, ty, 24, soft(light), Nx.semi(), Paint.Align.LEFT);
+            float ty = by + bh / 2 + 8, px = x + 18; px += t(c, clock, px, ty, 26, Nx.ink(light), Nx.bold(), Paint.Align.LEFT) + 8; px += t(c, "llegada", px, ty, 17, Nx.soft(light), Nx.med(), Paint.Align.LEFT) + 24;
+            px += t(c, left, px, ty, 24, delay ? (light ? 0xFFB4541A : 0xFFFFB454) : Nx.ink(light), Nx.semi(), Paint.Align.LEFT) + 24; if (px + Nx.width(km, 24, Nx.semi()) < x + iw - 10) t(c, km, px, ty, 24, Nx.soft(light), Nx.semi(), Paint.Align.LEFT);
             if (ww > 0) { float wx = x + iw; slab(c, wx, by, ww, bh, 0, light); G.setShader(null); G.setColor(ALARM); R.set(wx + 3, by + 3, wx + ww - 3, by + bh - 3); c.drawRoundRect(R, 9, 9, G); t(c, warn, wx + ww / 2, ty - 1, 19, 0xFFFFFFFF, Nx.bold(), Paint.Align.CENTER); }
-            slab(c, w - 8 - cw, by, cw, bh, 1, light); if (down == 1) press(c, w - 8 - cw, by, cw, bh, 1); Nx.icon(c, "close", w - 8 - cw / 2, by + bh / 2, 24, ink(light), hot());
+            slab(c, w - 8 - cw, by, cw, bh, 1, light); if (down == 1) press(c, w - 8 - cw, by, cw, bh, 1); Nx.icon(c, "close", w - 8 - cw / 2, by + bh / 2, 24, Nx.ink(light), hot());
             if (busy) again(); else rest();
         }
         @Override int hit(float x, float y) { float w = getWidth() / k; if (y > GH) return -1; return x > w - 74 && y > 84 ? 1 : 0; }
@@ -639,29 +640,29 @@ final class Az {
             float cx = 4 + LW / 2, cy = 4 + 122; lv = to(lv, mode == EAR ? goal : 0, dt, 0.08f);
             if (mode == EAR) { G.setShader(null); G.setStyle(Paint.Style.STROKE); for (int i = 0; i < 3; i++) { float ph = ((now % 1500) / 1500f + i / 3f) % 1; G.setStrokeWidth(5); G.setColor(Nx.alpha(hotInk(), (1 - ph) * (0.25f + 0.6f * lv))); c.drawCircle(cx, cy, 62 + ph * (22 + 46 * lv), G); } G.setStyle(Paint.Style.FILL); }
             if (mode == THINK) { G.setShader(null); G.setStyle(Paint.Style.FILL); for (int i = 0; i < 9; i++) { float ph = (float) Math.max(0, Math.sin(now / 160.0 - (i % 3 + i / 3) * 0.8)); slab(c, cx - 66 + (i % 3) * 44, cy - 66 + (i / 3) * 44, 44, 44, i, !light); G.setColor(Nx.alpha(hot(), ph)); R.set(cx - 63 + (i % 3) * 44, cy - 63 + (i / 3) * 44, cx - 25 + (i % 3) * 44, cy - 25 + (i / 3) * 44); c.drawRoundRect(R, 6, 6, G); } }
-            else relief(c, "mic", cx, cy, 132 + 10 * lv, mode == EAR || light, 1);
-            t(c, mode == EAR ? "Escuchando…" : mode == THINK ? "Un momento…" : "Pulsa y di el destino", cx, 4 + 262, mode == IDLE ? 25 : 30, mode == EAR ? hotInk() : ink(light), Nx.bold(), Paint.Align.CENTER);
+            else if (on) relief(c, "mic", cx, cy, 132 + 10 * lv, mode == EAR || light, 1); else Nx.icon(c, "mic", cx, cy, 124 + 10 * lv, mode == EAR ? hotInk() : Nx.ink(light), mode == EAR ? hotInk() : Nx.RED);
+            t(c, mode == EAR ? "Escuchando…" : mode == THINK ? "Un momento…" : "Pulsa y di el destino", cx, 4 + 262, mode == IDLE ? 25 : 30, mode == EAR ? hotInk() : Nx.ink(light), Nx.bold(), Paint.Align.CENTER);
             if (mode == EAR) { if (now - tick > 55) { tick = now; wave[wi++ % wave.length] = goal; } G.setColor(hotInk()); for (int i = 0; i < wave.length; i++) { float v = 3 + 20 * wave[(wi + i) % wave.length]; R.set(cx - 118 + i * 10, 282 - v / 2, cx - 112 + i * 10, 282 + v / 2); c.drawRoundRect(R, 3, 3, G); } }
             // escribir, casa, trabajo
             String[] ic = {"kbd", "home", "work"}, nm = {"Escribir", "Casa", "Trabajo"}; float y0 = 4 + mh, bh = (h - 8 - mh) / 2;
-            slab(c, 4, y0, LW, bh, 1, light); press(c, 4, y0, LW, bh, down == A_WRITE ? 1 : 0); relief(c, "kbd", 66, y0 + bh / 2, 64, light, 1); t(c, "Escribir", 116, y0 + bh / 2 + 11, 30, ink(light), Nx.bold(), Paint.Align.LEFT);
-            for (int i = 1; i < 3; i++) { float bx = 4 + (i - 1) * LW / 2; slab(c, bx, y0 + bh, LW / 2, bh, i, light); press(c, bx, y0 + bh, LW / 2, bh, down == A_HOME + i - 1 ? 1 : 0); relief(c, ic[i], bx + LW / 4, y0 + bh + bh * 0.40f, 60, light, 1); t(c, nm[i], bx + LW / 4, y0 + 2 * bh - 17, 21, ink(light), Nx.semi(), Paint.Align.CENTER); }
+            slab(c, 4, y0, LW, bh, 1, light); press(c, 4, y0, LW, bh, down == A_WRITE ? 1 : 0); relief(c, "kbd", 66, y0 + bh / 2, 64, light, 1); t(c, "Escribir", 116, y0 + bh / 2 + 11, 30, Nx.ink(light), Nx.bold(), Paint.Align.LEFT);
+            for (int i = 1; i < 3; i++) { float bx = 4 + (i - 1) * LW / 2; slab(c, bx, y0 + bh, LW / 2, bh, i, light); press(c, bx, y0 + bh, LW / 2, bh, down == A_HOME + i - 1 ? 1 : 0); relief(c, ic[i], bx + LW / 4, y0 + bh + bh * 0.40f, 60, light, 1); t(c, nm[i], bx + LW / 4, y0 + 2 * bh - 17, 21, Nx.ink(light), Nx.semi(), Paint.Align.CENTER); }
             // cabecera
-            float x = 8 + LW, rw = w - x - 4, xw = 80, sw = route ? 150 : 0; slab(c, x, 4, rw - xw - sw, 78, 2, light); slab(c, w - 4 - xw, 4, xw, 78, 0, light); press(c, w - 4 - xw, 4, xw, 78, down == A_CLOSE ? 1 : 0); Nx.icon(c, "close", w - 4 - xw / 2, 43, 30, ink(light), hot());
+            float x = 8 + LW, rw = w - x - 4, xw = 80, sw = route ? 150 : 0; slab(c, x, 4, rw - xw - sw, 78, 2, light); slab(c, w - 4 - xw, 4, xw, 78, 0, light); press(c, w - 4 - xw, 4, xw, 78, down == A_CLOSE ? 1 : 0); Nx.icon(c, "close", w - 4 - xw / 2, 43, 30, Nx.ink(light), hot());
             if (sw > 0) { slab(c, w - 4 - xw - sw, 4, sw, 78, 1, light); press(c, w - 4 - xw - sw, 4, sw, 78, down == A_STOP ? 1 : 0); t(c, "Quitar ruta", w - 4 - xw - sw / 2, 51, 23, light ? 0xFFB3202A : 0xFFFF8A80, Nx.bold(), Paint.Align.CENTER); }
-            float hw = rw - xw - sw - 40; t(c, Nx.fit(head, 32, Nx.bold(), hw), x + 22, sub.length() > 0 ? 42 : 54, 32, ink(light), Nx.bold(), Paint.Align.LEFT); if (sub.length() > 0) t(c, Nx.fit(sub, 19, Nx.med(), hw), x + 22, 68, 19, soft(light), Nx.med(), Paint.Align.LEFT);
+            float hw = rw - xw - sw - 40; t(c, Nx.fit(head, 32, Nx.bold(), hw), x + 22, sub.length() > 0 ? 42 : 54, 32, Nx.ink(light), Nx.bold(), Paint.Align.LEFT); if (sub.length() > 0) t(c, Nx.fit(sub, 19, Nx.med(), hw), x + 22, 68, 19, Nx.soft(light), Nx.med(), Paint.Align.LEFT);
             // resultados: entran uno detrás de otro
             int n = rows(h), from = page * n; float rh = (h - TOP - 4) / n, mw = more(h) ? 80 : 0, lw = rw - mw;
             for (int i = 0; i < n; i++) {
                 float y = TOP + i * rh; int q = from + i;
-                if (q >= list.size()) { slab(c, x, y, lw, rh, i, light); if (packs && q == Math.max(list.size(), n - 1) && i == n - 1) { press(c, x, y, lw, rh, down == A_PACKS ? 1 : 0); t(c, "Instala la voz natural y los destinos de España", x + 22, y + rh / 2 + 1, 23, ink(light), Nx.bold(), Paint.Align.LEFT); t(c, "Para buscar hablando y sin internet. Toca aquí", x + 22, y + rh / 2 + 25, 18, soft(light), Nx.med(), Paint.Align.LEFT); } continue; }
+                if (q >= list.size()) { slab(c, x, y, lw, rh, i, light); if (packs && q == Math.max(list.size(), n - 1) && i == n - 1) { press(c, x, y, lw, rh, down == A_PACKS ? 1 : 0); t(c, "Instala la voz natural y los destinos de España", x + 22, y + rh / 2 + 1, 23, Nx.ink(light), Nx.bold(), Paint.Align.LEFT); t(c, "Para buscar hablando y sin internet. Toca aquí", x + 22, y + rh / 2 + 25, 18, Nx.soft(light), Nx.med(), Paint.Align.LEFT); } continue; }
                 Nav.Place p = list.get(q); float a = Nx.ease(Math.max(0, Math.min(1, in - i * 0.11f))), sx = (float) Math.max(0.02, Math.sin(a * Math.PI / 2)); c.save(); c.translate(x + lw / 2, y + rh / 2); c.scale(1, sx); c.translate(-x - lw / 2, -y - rh / 2);
                 slab(c, x, y, lw, rh, i, light); press(c, x, y, lw, rh, down == 100 + i ? 1 : 0); String cat = p.sub == null ? "" : p.sub;
                 relief(c, cat.startsWith("Calle") || cat.startsWith("Pobl") || cat.startsWith("Barrio") ? "nav" : p.km < 0 ? "recent" : "pin", x + 42, y + rh / 2, 44, light, 1);
-                String d = p.km < 0 ? "" : p.km < 1 ? Math.max(10, Math.round(p.km * 100) * 10) + " m" : String.format(Nx.ES, p.km < 10 ? "%.1f km" : "%.0f km", p.km); float dw = d.length() > 0 ? t(c, d, x + lw - 20, y + rh / 2 + 9, 27, ink(light), Nx.bold(), Paint.Align.RIGHT) + 20 : 0, room = lw - 78 - 24 - dw;
-                boolean two = cat.length() > 0; t(c, Nx.fit(p.name, 27, Nx.bold(), room), x + 78, y + rh / 2 + (two ? -2 : 9), 27, ink(light), Nx.bold(), Paint.Align.LEFT); if (two) t(c, Nx.fit(cat, 18, Nx.med(), room), x + 78, y + rh / 2 + 23, 18, soft(light), Nx.med(), Paint.Align.LEFT); c.restore();
+                String d = p.km < 0 ? "" : p.km < 1 ? Math.max(10, Math.round(p.km * 100) * 10) + " m" : String.format(Nx.ES, p.km < 10 ? "%.1f km" : "%.0f km", p.km); float dw = d.length() > 0 ? t(c, d, x + lw - 20, y + rh / 2 + 9, 27, Nx.ink(light), Nx.bold(), Paint.Align.RIGHT) + 20 : 0, room = lw - 78 - 24 - dw;
+                boolean two = cat.length() > 0; t(c, Nx.fit(p.name, 27, Nx.bold(), room), x + 78, y + rh / 2 + (two ? -2 : 9), 27, Nx.ink(light), Nx.bold(), Paint.Align.LEFT); if (two) t(c, Nx.fit(cat, 18, Nx.med(), room), x + 78, y + rh / 2 + 23, 18, Nx.soft(light), Nx.med(), Paint.Align.LEFT); c.restore();
             }
-            if (mw > 0) { float hh = (h - TOP - 4) / 2; int last = (list.size() - 1) / n; for (int i = 0; i < 2; i++) { boolean can = i == 0 ? page > 0 : page < last; slab(c, w - 4 - mw, TOP + i * hh, mw, hh, i, light); press(c, w - 4 - mw, TOP + i * hh, mw, hh, down == 50 + i ? 1 : 0); c.save(); c.rotate(i == 0 ? 90 : -90, w - 4 - mw / 2, TOP + (i + 0.5f) * hh); Nx.icon(c, "back", w - 4 - mw / 2, TOP + (i + 0.5f) * hh, 38, Nx.alpha(ink(light), can ? 1 : 0.25f), hot()); c.restore(); } }
+            if (mw > 0) { float hh = (h - TOP - 4) / 2; int last = (list.size() - 1) / n; for (int i = 0; i < 2; i++) { boolean can = i == 0 ? page > 0 : page < last; slab(c, w - 4 - mw, TOP + i * hh, mw, hh, i, light); press(c, w - 4 - mw, TOP + i * hh, mw, hh, down == 50 + i ? 1 : 0); c.save(); c.rotate(i == 0 ? 90 : -90, w - 4 - mw / 2, TOP + (i + 0.5f) * hh); Nx.icon(c, "back", w - 4 - mw / 2, TOP + (i + 0.5f) * hh, 38, Nx.alpha(Nx.ink(light), can ? 1 : 0.25f), hot()); c.restore(); } }
             if (busy) again(); else rest();
         }
         @Override int hit(float x, float y) {

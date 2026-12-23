@@ -1029,7 +1029,7 @@ public class Main extends Activity {
                 else if ("nx-paquetes".equals(v)) { nxPackGo(V1Voz.has(Main.this) ? 1 : 0); }
                 else if (v.startsWith("nx-voz:")) { V1Voz.speak(Main.this, v.substring(7).replace('_', ' ')); }
                 else if (v.startsWith("nx-pieza:")) { prefs.edit().putString("v1_dial", v.substring(9)).apply(); nxDialInfo(); }
-                else if (v.startsWith("nx-diseno:")) { prefs.edit().putString("v1_diseno", v.substring(10)).apply(); applyAccent(); rebuild(); }
+                else if (v.startsWith("nx-diseno:")) { prefs.edit().putString("v1_diseno_prueba", v.substring(10)).apply(); applyAccent(); rebuild(); }
                 else if ("nx-viajes".equals(v)) {   // historial inventado, solo para capturas
                     org.json.JSONArray a = new org.json.JSONArray(); float[] km = {12.4f, 29.2f, 8.1f, 64.5f, 21, 14.7f, 31.8f, 9.6f};
                     for (int i = 0; i < km.length; i++) { org.json.JSONObject o = new org.json.JSONObject(); o.put("t", System.currentTimeMillis() - 86400000L * (km.length - i)).put("km", km[i]).put("min", Math.round(km[i] * 1.6f)).put("l100", 5.9).put("eur", km[i] * 0.0855); a.put(o); }
@@ -9081,7 +9081,7 @@ public class Main extends Activity {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setClipChildren(false);
         nxGuide = new Az.Guide(this, s, LIGHT, new Runnable() { public void run() { openNavMenu(); } }, new Runnable() { public void run() { stopInternalNav(); } });
         box.addView(nxGuide, new LinearLayout.LayoutParams(-1, (int) (Az.Guide.GH * s)));
-        navLaneView = new Nav.LaneStripView(this); navLaneView.setColors(Az.ink(LIGHT), Nx.alpha(Az.ink(LIGHT), 0.35f), Nx.alpha(Az.hot(), 0.55f));
+        navLaneView = new Nav.LaneStripView(this); navLaneView.setColors(Nx.ink(LIGHT), Nx.alpha(Nx.ink(LIGHT), 0.35f), Nx.alpha(Az.hot(), 0.55f));
         FrameLayout lanes = crGlass(12); lanes.addView(navLaneView, new FrameLayout.LayoutParams(-1, (int) (46 * s), Gravity.CENTER));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (360 * s), (int) (56 * s)); lp.gravity = Gravity.CENTER_HORIZONTAL; box.addView(lanes, lp);
         navLaneBox = lanes; lanes.setVisibility(View.GONE);
@@ -15911,7 +15911,7 @@ public class Main extends Activity {
     }
 
     private void applyAccent() {
-        Az.set(V1_LOCKED && !"salpicadero".equals(prefs.getString("v1_diseno", "azulejo")));
+        Az.set(V1_LOCKED && "azulejo".equals(prefs.getString("v1_diseno_prueba", "")));   // Moha se queda con «Salpicadero»; «Azulejo» solo queda para pruebas
         Az.app = getApplicationContext();
         if (V1_LOCKED) Nx.fonts(this);
         RED = V1_LOCKED ? Nx.RED : prefs.getInt("accent", 0xFFFE3211);
@@ -19752,10 +19752,6 @@ public class Main extends Activity {
     /** StradaV1: qué se ve en la pantalla de inicio (al principio de «Barra y botones»). */
     private void v1Personal(LinearLayout body) {
         LinearLayout p = section(body, "Personalizar la pantalla de inicio");
-        segmented(p, "Diseño", "Dos versiones para comparar. Se cambia al momento", new String[]{"Azulejo", "Salpicadero"}, Az.on ? 0 : 1,
-            new IntCb() { public void on(int i) {
-                prefs.edit().putString("v1_diseno", i == 0 ? "azulejo" : "salpicadero").apply(); applyAccent(); rebuild(); showSettings(settingsCat);
-            }});
         String ck = prefs.getString("clock", "auto");
         segmented(p, "Formato de hora", null, new String[]{"Auto", "12 h", "24 h"}, "12".equals(ck) ? 1 : "24".equals(ck) ? 2 : 0,
             new IntCb() { public void on(int i) {
