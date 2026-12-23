@@ -1021,7 +1021,7 @@ public class Main extends Activity {
                 else if ("pantalla-info".equals(v)) v1HeadUnitInfo();
                 else if ("musica-elegir".equals(v)) v1MusicBrowser();
                 else if ("nx-cerrar".equals(v)) nxClose();
-                else if ("nx-noche".equals(v) || "nx-dia".equals(v)) { prefs.edit().putString("v1_daynight", "nx-dia".equals(v) ? "day" : "night").apply(); themeForce = true; applyTheme(); nxFade(); }
+                else if ("nx-noche".equals(v) || "nx-dia".equals(v)) { prefs.edit().putString("v1_daynight", "nx-dia".equals(v) ? "day" : "night").apply(); themeForce = true; nxPre = nxShot(); applyTheme(); nxFade(); }
                 else if ("nx-surtidor".equals(v)) v1RefuelDialog(520);
                 else if ("nx-arranque".equals(v)) nxMosaic(null, new Runnable() { public void run() { } });
                 else if (v.startsWith("nx-pieza:")) { prefs.edit().putString("v1_dial", v.substring(9)).apply(); nxDialInfo(); }
@@ -7826,6 +7826,7 @@ public class Main extends Activity {
         nxPlayer.invalidate();
         if (show == nxNowShown) return;
         nxNowShown = show;
+        nxStripFit(nxNavH);
         final View v = nxPlayer; float out = (v.getWidth() > 0 ? v.getWidth() : 430 * s);
         v.animate().cancel();
         if (show) { v.setTranslationX(out); v.setVisibility(View.VISIBLE); v.animate().translationX(0).setDuration(520).setInterpolator(new android.view.animation.OvershootInterpolator(0.7f)).withEndAction(null).start(); }
@@ -8041,9 +8042,11 @@ public class Main extends Activity {
     }
 
     /** Con el cartel de la ruta arriba, la regleta del mapa baja y se acorta para no chocar con el reproductor. */
+    private float nxNavH;
     private void nxStripFit(float navH) {
+        nxNavH = navH;
         if (nxStrip == null) return;
-        float y = Math.max(92, navH + 2), bottom = Az.on ? boardH - 10 : nxPlayer != null ? boardH - 94 - 100 : boardH - 94;
+        float y = Math.max(92, navH + 2), bottom = Az.on ? nxPlayer != null && nxNowShown ? boardH - 172 : boardH - 10 : nxPlayer != null ? boardH - 94 - 100 : boardH - 94;
         int top = (int) (y * s), hh = (int) (Math.min(Az.on ? 330 : 304, bottom - y) * s);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) nxStrip.getLayoutParams();
         if (lp.topMargin == top && lp.height == hh) return;
@@ -8063,18 +8066,21 @@ public class Main extends Activity {
         toast("auto".equals(nx) ? "Automático: cambia con las luces de posición" : "day".equals(nx) ? "Siempre de día" : "Siempre de noche");
         themeForce = true;
         int was = themeKey();
+        nxPre = nxShot();
         applyTheme();
         if (was != themeKey()) nxFade(); else if (nxStrip != null) nxStrip.setIcon(4, "day".equals(nx) ? "sun" : "night".equals(nx) ? "moon" : "daynight");
     }
 
     /** Cambio de día a noche fundiendo la pantalla anterior con la nueva. */
+    private Bitmap nxPre;   // la pantalla antes de cambiar los colores (después, el mapa ya está vacío)
     private void nxFade() {
+        Bitmap pre = nxPre; nxPre = null;
         ImageView old = null;
         try {
             int w = root.getWidth(), hh = root.getHeight();
             if (w > 0 && hh > 0 && nxSheet == null && settingsView == null && drawer == null) {
-                Bitmap b = Bitmap.createBitmap(w, hh, Bitmap.Config.RGB_565);
-                root.draw(new Canvas(b));
+                Bitmap b = pre;
+                if (b == null) { b = Bitmap.createBitmap(w, hh, Bitmap.Config.RGB_565); root.draw(new Canvas(b)); }
                 old = new ImageView(this); old.setImageBitmap(b); old.setScaleType(ImageView.ScaleType.FIT_XY);
             }
         } catch (Throwable e) { old = null; }
@@ -8652,6 +8658,7 @@ public class Main extends Activity {
                 if (!first) {
                     int was = themeKey();
                     themeForce = true;
+                    nxPre = nxShot();
                     applyTheme();
                     if (was != themeKey()) nxFade();
                 }
