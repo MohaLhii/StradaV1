@@ -1,0 +1,24 @@
+name: Destinos
+
+# LH's Track: base de destinos de España (Overture Maps) para buscar sin internet. Se publica en la Release «datos».
+on:
+  push:
+    branches: [ rediseno ]
+    paths: [ '.github/datos/**', '.github/workflows/datos.yml' ]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 26 * *'
+
+permissions:
+  contents: write
+
+jobs:
+  destinos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q duckdb
+      - run: cd /tmp && python3 -u $GITHUB_WORKSPACE/.github/datos/destinos.py destinos.db 2>&1 | tee registro.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: crudo, path: "/tmp/*.parquet", retention-days: 3 }
