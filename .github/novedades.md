@@ -1,2 +1,2 @@
-- Barra de progreso al descargar o instalar la voz y los destinos
-- Consumo por defecto 5,5 L/100 y gasoil a 1,60 €/L
+- Consumo por defecto: 5,5 L/100
+- Precio del gasoil por defecto: 1,60 €/L
