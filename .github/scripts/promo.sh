@@ -13,15 +13,7 @@ adb shell settings put secure location_mode 3; adb shell settings put secure loc
 adb push spain.map /sdcard/Download/spain.map 2>&1 | tail -1
 pos -0.21180 40.07630
 go saltar 12; go idioma:es 5; go unidad:kmh 3; go mapa-archivo:/sdcard/Download/spain.map 12; go demo-aceite 4; adb shell input keyevent 4; sleep 2; go nx-dia 3
-# coche simulado: el servicio contesta con el consumo a cero y los datos solo están en «Driving data», como en el Golf
-( set -e; cd .github/coche; BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); AJ=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1)/android.jar
-  mkdir -p c; javac -nowarn -source 8 -target 8 -cp $AJ -d c $(find src -name '*.java'); $BT/d8 --lib $AJ --min-api 21 --output . $(find c -name '*.class')
-  $BT/aapt2 link -o x.apk -I $AJ --manifest AndroidManifest.xml; zip -q x.apk classes.dex; $BT/zipalign -f 4 x.apk y.apk
-  keytool -genkeypair -keystore k.jks -storepass prueba -keypass prueba -alias a -keyalg RSA -dname CN=prueba >/dev/null 2>&1
-  $BT/apksigner sign --ks k.jks --ks-pass pass:prueba --out coche.apk y.apk ) > "$OUT/coche.txt" 2>&1
-adb install -r .github/coche/coche.apk >> "$OUT/coche.txt" 2>&1
-adb shell am force-stop $PKG; go nx-dia 16; pos -0.21180 40.07630; sleep 6; shot 1-dia
-adb shell input tap 1986 376; sleep 8; shot 1-dia-lejos; adb shell input tap 1986 264; sleep 6
-go nx-noche 7; shot 1-noche; adb shell input tap 1986 376; sleep 8; shot 1-noche-lejos
-go nx-surtidor 5; shot 2-noche; go nx-cerrar 3; go nx-viajes 6; shot 3-noche; go nx-cerrar 3
-go nx-dia 6; go nx-surtidor 5; shot 2-dia; go nx-cerrar 3; go nx-viajes 6; shot 3-dia
+for k in v1_show_trip v1_show_date v1_show_temp v1_show_compass; do go "pref:$k=false" 1; done
+go nx-noche 6; sleep 70; shot r-libre; adb shell input tap 1000 700; sleep 2
+go nav-ir:39.9860,-0.0377,Castellon 25; shot r-ruta0; sleep 70; shot r-ruta
+adb logcat -d | grep -i "nav\|LHTrack" | tail -5 > "$OUT/log.txt"
