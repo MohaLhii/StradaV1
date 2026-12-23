@@ -1,9 +1,12 @@
 """Base de destinos de España para LH's Track, a partir de Overture Maps. Uso: python3 destinos.py salida.db [comprobar]"""
 import duckdb, sqlite3, sys, unicodedata, re, time, zlib, json, urllib.request
 OUT = sys.argv[1]
-idx = urllib.request.urlopen('https://stac.overturemaps.org/catalog.json', timeout=60).read()
-REL = json.loads(idx).get('latest') or '2026-11-18.0'
-if not re.match(r'^\d{4}-\d\d-\d\d\.\d+$', REL): REL = '2026-11-18.0'
+REL = ''
+for espera in (0, 30, 90):   # el catálogo a veces contesta «demasiadas peticiones»: se espera y, si sigue, vale la última conocida
+    time.sleep(espera)
+    try: REL = json.loads(urllib.request.urlopen('https://stac.overturemaps.org/catalog.json', timeout=60).read()).get('latest') or ''; break
+    except Exception as e: print('catálogo:', e, flush=True)
+if not re.match(r'^\d{4}-\d\d-\d\d\.\d+$', REL): REL = '2026-12-16.0'
 print('versión', REL, flush=True)
 S = f's3://overturemaps-us-west-2/release/{REL}'
 d = duckdb.connect(); d.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2'; SET preserve_insertion_order=false;")
