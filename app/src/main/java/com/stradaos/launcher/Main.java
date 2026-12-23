@@ -7982,6 +7982,7 @@ public class Main extends Activity {
         v1Wake();
         crRenderWx();
         updateOilBadge(); updateNavHud(); updateMapTag();
+        if (V1Packs.busy >= 0) { nxPackWatch(V1Packs.busy); h.postDelayed(new Runnable() { public void run() { nxPackBar(); } }, 400); }   // la pantalla se ha vuelto a montar a media instalación
         if (!nxBooted) { nxBooted = true; nxBoot(); }
     }
 
@@ -9249,7 +9250,8 @@ public class Main extends Activity {
 
     // ── paquetes: voz natural y destinos ──
     private void nxPacks() {
-        if (V1Packs.busy >= 0) { toast(V1Packs.status); return; }
+        if (V1Packs.busy >= 0) { nxBarHid = false; nxPackBar(); return; }
+        nxBarHid = false;
         final boolean a = V1Voz.has(this), b = V1Dest.has(this); final int i = !a ? 0 : 1; final java.io.File f = V1Packs.local(this, i);
         if (SDK >= 23 && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_MIC + 1); return; }
         new TB(this, dlg()).setTitle(a && b ? "Actualizar los destinos" : V1Packs.NAME[i])
@@ -9258,9 +9260,41 @@ public class Main extends Activity {
             .setPositiveButton(f != null ? "Instalar" : "Descargar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { nxPackGo(i); } }).setNegativeButton("Ahora no", null).show();
     }
     private void nxPackGo(final int i) {
-        toast("Puedes seguir usando la pantalla. Te aviso al acabar");
+        nxPackWatch(i);
+        V1Packs.install(this, i); nxPackBar();
+    }
+    /** Barra de progreso de la voz y los destinos: encima de todo, también en Ajustes. La ✕ solo la esconde; tocándola se vuelve a ver al abrir Voz y destinos. */
+    private View nxBar; private boolean nxBarHid;
+    private void nxPackBar() {
+        if (V1Packs.busy < 0 || nxBarHid || root == null) { if (nxBar != null) { root.removeView(nxBar); nxBar = null; } return; }
+        if (nxBar == null || nxBar.getParent() == null) {
+            Nx.fonts(this);
+            nxBar = new View(this) {
+                final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); final android.graphics.RectF q = new android.graphics.RectF(); float v;
+                @Override protected void onDraw(Canvas c) {
+                    int b = V1Packs.busy; if (b < 0) return; c.save(); c.scale(s, s); float w = getWidth() / s, h = getHeight() / s;
+                    p.setStyle(Paint.Style.FILL); p.setColor(0x55000000); q.set(3, 6, w - 3, h); c.drawRoundRect(q, 18, 18, p);
+                    p.setColor(LIGHT ? 0xFFF4F6F7 : 0xFF1B1E22); q.set(3, 3, w - 3, h - 5); c.drawRoundRect(q, 18, 18, p);
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(Nx.RED); c.drawRoundRect(q, 18, 18, p); p.setStyle(Paint.Style.FILL);
+                    float g = Math.max(0, Math.min(1, V1Packs.part)); v = g < v ? g : v + (g - v) * 0.2f;
+                    String pc = Math.round(g * 100) + " %"; float pw = Nx.text(c, pc, w - 62, 45, 38, Nx.ink(LIGHT), Nx.bold(), Paint.Align.RIGHT);
+                    Nx.text(c, Nx.fit(V1Packs.NAME[b], 24, Nx.bold(), w - 100 - pw), 22, 34, 24, Nx.ink(LIGHT), Nx.bold(), Paint.Align.LEFT);
+                    Nx.text(c, Nx.fit(V1Packs.status, 18, Nx.med(), w - 100 - pw), 22, 57, 18, Nx.soft(LIGHT), Nx.med(), Paint.Align.LEFT);
+                    Nx.icon(c, "close", w - 32, 33, 24, Nx.ink(LIGHT), Nx.RED);
+                    p.setColor(Nx.groove(LIGHT)); q.set(22, 70, w - 22, 82); c.drawRoundRect(q, 6, 6, p); p.setColor(Nx.RED); q.right = 22 + Math.max(12, (w - 44) * v); c.drawRoundRect(q, 6, 6, p);
+                    c.restore(); if (Math.abs(g - v) > 0.002f) postInvalidateDelayed(33);
+                }
+                @Override public boolean onTouchEvent(MotionEvent e) { if (e.getAction() == MotionEvent.ACTION_UP && e.getX() > getWidth() - 70 * s) { nxBarHid = true; nxPackBar(); } return true; }
+            };
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (440 * s), (int) (98 * s), Gravity.TOP | Gravity.CENTER_HORIZONTAL); lp.topMargin = (int) (170 * s);
+            root.addView(nxBar, lp);
+        }
+        nxBar.bringToFront(); nxBar.invalidate();
+    }
+    private void nxPackWatch(final int i) {
         V1Packs.onChange = new Runnable() { public void run() {
             if (isFinishing()) return;
+            nxPackBar();
             if (nxWhere != null && V1Packs.busy >= 0) nxWhere.state(Az.Where.IDLE, V1Packs.NAME[V1Packs.busy], V1Packs.status);
             if (nxPackTv[0] != null) for (int k = 0; k < 2; k++) if (nxPackTv[k] != null) nxPackTv[k].setText(V1Packs.line(Main.this, k));
             if (V1Packs.busy < 0) {
@@ -9269,7 +9303,6 @@ public class Main extends Activity {
                 if (ok && i == 0) { V1Voz.speak(Main.this, "Hola. Soy la nueva voz de LH's Track."); if (!V1Dest.has(Main.this)) nxPackGo(1); }
             }
         } };
-        V1Packs.install(this, i);
     }
     private final TextView[] nxPackTv = new TextView[2];
     private void nxVoicePick() {
