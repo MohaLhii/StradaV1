@@ -1793,6 +1793,19 @@ public class Main extends Activity {
             if (Math.abs(prefs.getFloat("v1_fuel_price", 1.45f) - 1.45f) < 0.0005f) fe.remove("v1_fuel_price");
             fe.apply();
         }
+        if (!prefs.getBoolean("v1_init15", false)) {   // 3.26: pone nombre a los viajes guardados sin él (la tabla de pueblos se leía mal)
+            prefs.edit().putBoolean("v1_init15", true).apply();
+            new Thread(new Runnable() { public void run() { try {
+                org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]")); String was = ""; boolean ch = false;
+                for (int i = 0; i < a.length(); i++) {
+                    org.json.JSONObject o = a.getJSONObject(i);
+                    if (o.optString("b").length() == 0 && o.has("y")) { String t = V1Town.at(getApplicationContext(), o.optDouble("y"), o.optDouble("x")); if (t.length() > 0) { o.put("b", t); ch = true; } }
+                    if (o.optString("a").length() == 0 && was.length() > 0) { o.put("a", was); ch = true; }
+                    was = o.optString("b");
+                }
+                if (ch) prefs.edit().putString("v1_trips", a.toString()).apply();
+            } catch (Throwable ignored) { } } }, "v1nombres").start();
+        }
         if (!prefs.getBoolean("v1_init14", false)) {   // LH's Track 3.26: velocímetro y sin recuadro de música (se cambian en Ajustes)
             prefs.edit().putBoolean("v1_init14", true).putString("v1_dial", "velocidad").putBoolean("v1_ahora", false).putBoolean("v1_musica", false).apply();
         }

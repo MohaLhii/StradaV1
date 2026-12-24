@@ -761,7 +761,7 @@ public class OfflineMap {
             p.text = 0xFF17181C; p.halo = 0xFFFFFFFF;
         } else {
             // 3.26: fondo casi negro, para que de noche no moleste; las calles pequeñas, lo justo para distinguirlas
-            p.land = 0xFF050606; p.sea = 0xFF0B1925; p.urban = 0xFF060707; p.green = 0xFF070B08; p.forest = 0xFF060A07; p.building = 0xFF0F1113; p.rail = 0xFF3A3E45; p.casing = 0xFF000000;
+            p.land = 0xFF080808; p.sea = 0xFF0B1925; p.urban = 0xFF080808; p.green = 0xFF080C08; p.forest = 0xFF080C08; p.building = 0xFF101010; p.rail = 0xFF3A3E45; p.casing = 0xFF000000;
             p.road = new int[]{0xFF36212A, 0xFF41272E, 0xFF4D2C31, 0xFF5B3136, 0xFF5B3136, 0xFF5B3136,
                     0xFF77353D, 0xFF93383F, 0xFFAD3940, 0xFFC43B41, 0xFF2E72D2};
             p.text = 0xFFFFFFFF; p.halo = 0xF5000000;

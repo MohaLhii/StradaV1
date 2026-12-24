@@ -75,7 +75,7 @@ final class V1Trips extends Nx.Piece {
         float ph = h - 47; r.set(PX, PY, PX + PW, PY + ph); p.setStyle(Paint.Style.FILL); p.setShader(null); p.setColor(light ? 0xFFF1F3F4 : 0xFF0B0C0E); c.drawRoundRect(r, 20, 20, p);
         c.save(); c.clipRect(PX, PY, PX + PW, PY + ph); p.setColor(0xFFFFFFFF); p.setShader(new RadialGradient(PX + PW * 0.6f, PY + ph * 0.55f, 340, Nx.alpha(Nx.RED, light ? 0.10f : 0.16f), Nx.alpha(Nx.RED, 0), Shader.TileMode.CLAMP)); c.drawRoundRect(r, 20, 20, p); p.setShader(null);
         p.setColor(light ? 0x12000000 : 0x10FFFFFF); for (int i = 1; i < 6; i++) { c.drawRect(PX + i * 86.7f, PY, PX + i * 86.7f + 1, PY + ph, p); c.drawRect(PX, PY + i * ph / 6, PX + PW, PY + i * ph / 6 + 1, p); }
-        String from = one.a.length() > 0 ? one.a : "Salida", to = one.live ? one.b.length() > 0 && !one.b.equals(one.a) ? one.b : "Aquí" : one.b.length() > 0 ? one.b : "Llegada", t0 = "Salida " + fmt("HH:mm", one.t), t1 = one.live ? "Ahora" : "Llegada " + fmt("HH:mm", one.t + one.min * 60000);
+        String from = one.a.length() > 0 ? one.a : "Salida", to = one.live ? one.b.length() > 0 && !one.b.equals(one.a) ? one.b : "Aquí" : one.b.length() > 0 ? one.b : "Llegada", t0 = (one.a.length() > 0 ? "Salida " : "") + fmt("HH:mm", one.t), t1 = one.live ? "Ahora" : (one.b.length() > 0 ? "Llegada " : "") + fmt("HH:mm", one.t + one.min * 60000);
         p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
         if (pts == null) {   // viajes de antes de guardar el recorrido: solo salida y llegada
             a[0] = PX + 130; a[1] = PY + 150; b[0] = PX + 390; b[1] = PY + ph - 150; p.setStyle(Paint.Style.FILL); p.setColor(Nx.alpha(Nx.soft(light), 0.45f));

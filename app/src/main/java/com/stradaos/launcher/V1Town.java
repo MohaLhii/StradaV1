@@ -16,7 +16,7 @@ final class V1Town {
             if (n == null) {
                 String[] a = new String[7300]; float[] b = new float[7300], d = new float[7300]; byte[] e = new byte[7300]; int i = 0;
                 BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("nx/pueblos.txt"), "UTF-8"), 1 << 15);
-                try { String s; while ((s = r.readLine()) != null && i < a.length) { String[] q = s.split("\\|"); a[i] = q[0]; b[i] = Float.parseFloat(q[1]); d[i] = Float.parseFloat(q[2]); e[i++] = Byte.parseByte(q[3]); } } finally { r.close(); }
+                try { String s; while ((s = r.readLine()) != null && i < a.length) { String[] q = s.split("\\|"); a[i] = q[0]; b[i] = Integer.parseInt(q[1]) / 1e5f; d[i] = Integer.parseInt(q[2]) / 1e5f; e[i++] = Byte.parseByte(q[3]); } } finally { r.close(); }
                 y = b; x = d; w = e; n = a;
             }
             double k = Math.cos(Math.toRadians(la)) * 111.32, best = 14; String s = "";   // las ciudades grandes llegan más lejos

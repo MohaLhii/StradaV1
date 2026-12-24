@@ -6,4 +6,4 @@
 - Mapa de noche casi negro y temperatura en azul por debajo de 10°
 - Resumen del viaje con el dibujo del recorrido y lista «Mis viajes»
 - Casa: guarda donde estás con un toque; mantén pulsado el botón para cambiarla
-- Arreglado: hora de llegada en 24 h y viajes sin nombre al salir del garaje
+- Arreglado: hora de llegada en 24 h y viajes sin nombre (los guardados también se arreglan)
