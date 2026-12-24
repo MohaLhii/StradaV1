@@ -1,0 +1,1 @@
+12-24 16:04:06.398  3205  3205 I LHTrack : copia recuperada
