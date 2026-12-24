@@ -323,7 +323,7 @@ public class OfflineMap {
             "tertiary", "secondary", "primary", "trunk", "motorway"};
 
     /**
-     * LH's Track: vías que en la carretera son autovía o van desdobladas pero que OpenStreetMap guarda como carretera
+     * LAHLAHI’s Track: vías que en la carretera son autovía o van desdobladas pero que OpenStreetMap guarda como carretera
      * (la CV-16 de Castelló a l'Alcora, por ejemplo). Solo sus tramos de calzadas separadas se pintan como autovía.
      */
     private static final java.util.HashSet<String> DUAL = new java.util.HashSet<String>(java.util.Arrays.asList(

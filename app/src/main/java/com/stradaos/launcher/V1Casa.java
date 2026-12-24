@@ -8,7 +8,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 
-/** LH's Track: la primera vez que se pulsa Casa (o Trabajo) pregunta dónde está. Se puede guardar donde está el coche ahora. */
+/** LAHLAHI’s Track: la primera vez que se pulsa Casa (o Trabajo) pregunta dónde está. Se puede guardar donde está el coche ahora. */
 final class V1Casa extends Nx.Piece {
     interface Act { void close(); void here(); void talk(); void write(); void map(); void save(); void back(); void done(); }
     static final int ASK = 0, MAP = 1, DONE = 2;

@@ -33,7 +33,7 @@ go() {  # abre StradaOS con un valor de prueba y espera
 }
 back() { adb shell input keyevent 4; sleep 2; }
 
-# ── LH's Track: capturas de la interfaz (1024x600, como la pantalla del Golf) ──
+# ── LAHLAHI’s Track: capturas de la interfaz (1024x600, como la pantalla del Golf) ──
 if [ "$API" -ge 23 ]; then adb install -r -g "$APK"; else adb install -r "$APK"; fi
 adb shell pm grant $PKG android.permission.ACCESS_FINE_LOCATION >/dev/null 2>&1 || true
 adb shell settings put secure location_mode 3 >/dev/null 2>&1 || true

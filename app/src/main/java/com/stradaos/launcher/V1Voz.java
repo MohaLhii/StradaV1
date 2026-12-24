@@ -28,7 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * LH's Track: voz natural y dictado, dentro de la pantalla y sin internet (sherpa-onnx, Apache-2.0).
+ * LAHLAHI’s Track: voz natural y dictado, dentro de la pantalla y sin internet (sherpa-onnx, Apache-2.0).
  * Voz: Supertonic 2. Dictado: Fast Conformer en español de NVIDIA (CC-BY-4.0). Las frases de la ruta se preparan antes de
  * que toquen, así que aunque la pantalla sea lenta la voz sale a tiempo; si alguna no llega, habla la voz de Android.
  */

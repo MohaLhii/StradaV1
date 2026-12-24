@@ -18,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * LH's Track: lee los números de «Driving data» tal como los enseña la app del coche de la pantalla (com.ts.MainUI).
+ * LAHLAHI’s Track: lee los números de «Driving data» tal como los enseña la app del coche de la pantalla (com.ts.MainUI).
  * Solo está suscrito a esa app. Se usa cuando el servicio de datos (V1Ts) no trae el consumo: abre la pantalla de datos de
  * conducción, copia lo que pone en «Since start» y vuelve. Lo único que pulsa es «Driving data» y la flecha de página.
  */
@@ -109,7 +109,7 @@ public class V1Read extends AccessibilityService {
     private static boolean busy;
     static boolean busy() { return busy; }
 
-    /** Abre la app del coche, lee «Since start» y vuelve a LH's Track. Llama siempre a done (null si no se pudo). */
+    /** Abre la app del coche, lee «Since start» y vuelve a LAHLAHI’s Track. Llama siempre a done (null si no se pudo). */
     static void fetch(final Context c, final Done done) {
         final V1Read s = me;
         if (s == null || busy) { done.on(null); return; }

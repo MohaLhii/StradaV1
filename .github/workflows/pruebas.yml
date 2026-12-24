@@ -6,7 +6,7 @@ name: Pruebas en emuladores
 on:
   workflow_dispatch:
   push:
-    branches: [capturas]   # LH's Track: se lanza subiendo a la rama «capturas»
+    branches: [capturas]   # LAHLAHI’s Track: se lanza subiendo a la rama «capturas»
 
 permissions:
   contents: write
@@ -53,7 +53,7 @@ jobs:
           ffmpeg -y -loglevel error -f lavfi -i "color=c=0xC62828:s=300x300" -frames:v 1 cover.jpg
           for n in 1 2 3; do
             ffmpeg -y -loglevel error -f lavfi -i "sine=frequency=$((300+n*100)):duration=40" -i cover.jpg -map 0:a -map 1:v -c:a libmp3lame -b:a 96k -c:v mjpeg -id3v2_version 3 \
-              -metadata title="Cancion de prueba $n" -metadata artist="LH's Track" -metadata:s:v comment="Cover (front)" "pista$n.mp3"
+              -metadata title="Cancion de prueba $n" -metadata artist="LAHLAHI’s Track" -metadata:s:v comment="Cover (front)" "pista$n.mp3"
           done
           ls -la *.mp3
       - name: Activar KVM

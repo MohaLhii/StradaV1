@@ -16,7 +16,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 
-/** LH's Track: «Mis viajes» (la lista, con el gasto del mes) y el resumen de un viaje con el dibujo de su recorrido. */
+/** LAHLAHI’s Track: «Mis viajes» (la lista, con el gasto del mes) y el resumen de un viaje con el dibujo de su recorrido. */
 final class V1Trips extends Nx.Piece {
     interface Act { void close(); void fuel(); void fix(Nx.Trip t); void open(Nx.Trip t); void list(); double[] track(Nx.Trip t); }
 

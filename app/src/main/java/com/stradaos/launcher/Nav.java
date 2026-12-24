@@ -201,7 +201,7 @@ public class Nav {
                 if (app != null) Net.init(app);
                 List<Place> out = null;
                 String err = null;
-                if (app != null && V1Dest.has(app)) {   // LH's Track: destinos de España, sin internet y ordenados por cercanía
+                if (app != null && V1Dest.has(app)) {   // LAHLAHI’s Track: destinos de España, sin internet y ordenados por cercanía
                     out = V1Dest.places(app, q, biasLat, biasLon, 18);
                     if (hasNetwork(app) && out.size() < 4) try { for (Place p : searchPhoton(app, q, biasLat, biasLon)) { if (!Double.isNaN(biasLat)) p.km = OfflineMap.distM(biasLat, biasLon, p.lat, p.lon) / 1000; if (!dupPlace(out, p)) out.add(p); } } catch (Throwable e) { err = shortErr(e); }
                     if (!out.isEmpty()) { final List<Place> fo = out; UI.post(new Runnable() { public void run() { cb.onResult(fo, null); } }); return; }

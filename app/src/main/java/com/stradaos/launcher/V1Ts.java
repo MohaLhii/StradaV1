@@ -10,7 +10,7 @@ import android.os.IBinder;
 import android.os.Parcel;
 
 /**
- * StradaV1 / LH's Track: datos del coche en las pantallas TS / forfan (app de sistema com.ts.MainUI, MCU «TS-G5»,
+ * StradaV1 / LAHLAHI’s Track: datos del coche en las pantallas TS / forfan (app de sistema com.ts.MainUI, MCU «TS-G5»,
  * procesador AutoChips 8257/8259…), que no son FYT.
  *
  * <ul>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# LH's Track: capturas del MAPA DESCARGADO (spain.map), como se ve en el Golf. Uso: v1_mapa.sh API APK CARPETA
+# LAHLAHI’s Track: capturas del MAPA DESCARGADO (spain.map), como se ve en el Golf. Uso: v1_mapa.sh API APK CARPETA
 API=$1; APK=$2; OUT=$3
 PKG=com.stradaos.launcher.debug
 ACT=$PKG/com.stradaos.launcher.Main

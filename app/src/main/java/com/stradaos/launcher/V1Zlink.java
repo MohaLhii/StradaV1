@@ -19,7 +19,7 @@ import java.net.SocketTimeoutException;
 import java.util.TreeMap;
 
 /**
- * LH's Track: lo que suena en CarPlay (Spotify, Podcasts, Música…), contado por la app ZLink de la pantalla.
+ * LAHLAHI’s Track: lo que suena en CarPlay (Spotify, Podcasts, Música…), contado por la app ZLink de la pantalla.
  * ZLink reparte los datos que manda el iPhone en un puerto local (127.0.0.1:1555) sin pedir nada a cambio: aquí solo se
  * escucha, no se envía ningún byte. Tramas: tipo y longitud (u32 little-endian) y dentro parámetros iAP2 (u16 longitud,
  * u16 número, valor). El formato lo descifró Fred Oranje en myalpdroid-zlink-bridge (GPL-3.0).

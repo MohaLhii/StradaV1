@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * StradaV1 / LH's Track: reproductor interno de música del USB (o de la memoria de la pantalla).
+ * StradaV1 / LAHLAHI’s Track: reproductor interno de música del USB (o de la memoria de la pantalla).
  * Busca canciones por carpetas, las toca con MediaPlayer y avisa a la pantalla de inicio para el globo del reproductor
  * (carátula, título, artista, anterior / play / siguiente).
  */

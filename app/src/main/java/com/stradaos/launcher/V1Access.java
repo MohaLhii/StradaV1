@@ -18,7 +18,7 @@ import java.nio.ByteOrder;
 import java.util.Locale;
 
 /**
- * LH's Track: encender la lectura de «Driving data» ({@link V1Read}) en pantallas que esconden el menú de Accesibilidad.
+ * LAHLAHI’s Track: encender la lectura de «Driving data» ({@link V1Read}) en pantallas que esconden el menú de Accesibilidad.
  * Primero se prueban las entradas que suele tener la app de Ajustes. Si no hay ninguna y el usuario lo pide con su botón,
  * se activa ese permiso (solo el de esta app) con la depuración que la propia pantalla traiga abierta.
  */

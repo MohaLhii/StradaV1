@@ -185,7 +185,7 @@ public class CoverFetch {
         return b;
     }
 
-    /** LH's Track: el título es un episodio y el «artista», el programa (o al revés): vale la carátula del podcast. */
+    /** LAHLAHI’s Track: el título es un episodio y el «artista», el programa (o al revés): vale la carátula del podcast. */
     private static Bitmap podcast(String t, String a, File dir, File f) throws Exception {
         for (String name : new String[]{a, t}) {
             JSONArray res = new JSONObject(new String(get("https://itunes.apple.com/search?media=podcast&entity=podcast&limit=8&country=ES&term=" + URLEncoder.encode(name, "UTF-8"), 10000), "UTF-8")).optJSONArray("results");

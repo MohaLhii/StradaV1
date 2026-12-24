@@ -1,6 +1,6 @@
 name: Destinos
 
-# LH's Track: base de destinos de España (Overture Maps) para buscar sin internet. Se publica en la Release «datos».
+# LAHLAHI’s Track: base de destinos de España (Overture Maps) para buscar sin internet. Se publica en la Release «datos».
 on:
   push:
     branches: [ rediseno ]
@@ -32,5 +32,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd /tmp; gh release view datos -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create datos -R $GITHUB_REPOSITORY --title "Datos de LH's Track" --notes "Voz natural, dictado y destinos de España. La app los descarga sola; también valen copiados a Download o a un USB, sin descomprimir. Destinos: Overture Maps Foundation, © colaboradores de OpenStreetMap, direcciones de CNIG/CartoCiudad (CC BY 4.0)." --prerelease --latest=false
+          cd /tmp; gh release view datos -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create datos -R $GITHUB_REPOSITORY --title "Datos de LAHLAHI’s Track" --notes "Voz natural, dictado y destinos de España. La app los descarga sola; también valen copiados a Download o a un USB, sin descomprimir. Destinos: Overture Maps Foundation, © colaboradores de OpenStreetMap, direcciones de CNIG/CartoCiudad (CC BY 4.0)." --prerelease --latest=false
           gh release upload datos -R $GITHUB_REPOSITORY LHs-Track-destinos.zip LHs-Track-voz.zip --clobber

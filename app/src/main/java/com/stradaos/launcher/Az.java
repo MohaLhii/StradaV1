@@ -18,7 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 
 /**
- * LH's Track · diseño «Azulejo»: la pantalla es una pared alicatada, como la cerámica de l'Alcora. Azulejos blancos con
+ * LAHLAHI’s Track · diseño «Azulejo»: la pantalla es una pared alicatada, como la cerámica de l'Alcora. Azulejos blancos con
  * relieve cobalto de día, cobalto con relieve blanco de noche y el amarillo de siempre para lo que importa. Las piezas
  * están modeladas y renderizadas con Blender (arte/azulejo_blender.py → assets/az). Mismas unidades que {@link Nx}.
  */
@@ -346,7 +346,7 @@ final class Az {
 
     // ───────────────────────── mosaico que se da la vuelta ─────────────────────────
     /**
-     * Animación de azulejos. Sin imagen es el arranque: una pared cobalto en la que se va formando la flecha de LH's Track y
+     * Animación de azulejos. Sin imagen es el arranque: una pared cobalto en la que se va formando la flecha de LAHLAHI’s Track y
      * que luego se da la vuelta, pieza a pieza, para descubrir el mapa. Con imagen, es la pantalla de antes la que se va girando.
      */
     static final class Mosaic extends Nx.Piece {

@@ -14,7 +14,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * LH's Track: paquetes de datos aparte de la app, en Download/StradaOS (siguen ahí al reinstalar): la voz natural con el
+ * LAHLAHI’s Track: paquetes de datos aparte de la app, en Download/StradaOS (siguen ahí al reinstalar): la voz natural con el
  * dictado, y los destinos de España. Se bajan solos de la Release «datos» o se copian a Download o a un USB sin descomprimir.
  */
 final class V1Packs {

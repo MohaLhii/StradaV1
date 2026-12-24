@@ -1,4 +1,4 @@
-"""Base de destinos de España para LH's Track, a partir de Overture Maps. Uso: python3 destinos.py salida.db [comprobar]"""
+"""Base de destinos de España para LAHLAHI’s Track, a partir de Overture Maps. Uso: python3 destinos.py salida.db [comprobar]"""
 import duckdb, sqlite3, sys, unicodedata, re, time, zlib, json, urllib.request
 OUT = sys.argv[1]
 REL = ''

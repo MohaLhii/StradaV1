@@ -1,9 +1,4 @@
-- Animación de encendido: tu logo se dibuja con luz (sonido y volumen en Ajustes)
-- Velocímetro nuevo de aguja, reloj más grande y brújula en su pestaña
-- CarPlay, el primero y destacado; botón «Mis viajes»
-- El reloj ya no se tapa al navegar: va dentro del cartel
-- Salvapantallas con límite, velocímetro y brújula
-- Mapa de noche casi negro y temperatura en azul por debajo de 10°
-- Resumen del viaje con el dibujo del recorrido y lista «Mis viajes»
-- Casa: guarda donde estás con un toque; mantén pulsado el botón para cambiarla
-- Arreglado: hora de llegada en 24 h y viajes sin nombre (los guardados también se arreglan)
+- Nuevo nombre: LAHLAHI’s Track, en toda la aplicación
+- Logo nuevo: tu flecha con las líneas de velocidad
+- Animación de encendido nueva: se enciende un velocímetro, la flecha hace de aguja y vuela al mapa
+- Conserva tus datos: casa, viajes, precio y ajustes siguen igual

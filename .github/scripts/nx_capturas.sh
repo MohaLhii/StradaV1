@@ -1,5 +1,5 @@
 #!/bin/bash
-# LH's Track: capturas del rediseño con el mapa descargado. Uso: nx_capturas.sh APK CARPETA
+# LAHLAHI’s Track: capturas del rediseño con el mapa descargado. Uso: nx_capturas.sh APK CARPETA
 APK=$1; OUT=$2; PKG=com.lhtrack.app.debug; ACT=$PKG/com.stradaos.launcher.Main; mkdir -p "$OUT"
 adb wait-for-device
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 3; done
@@ -36,7 +36,7 @@ go nx-casa 4; shot 54-casa; go nx-paso:2 5; shot 55-casa-mapa; adb shell input s
 adb shell screenrecord --time-limit 8 --bit-rate 8000000 /sdcard/intro.mp4 & sleep 1; go nx-intro 1; wait; adb pull /sdcard/intro.mp4 "$OUT/intro.mp4" >/dev/null
 go nx-surtidor 4; shot 06-surtidor; go nx-cerrar 2
 go musica-elegir 6; shot 07-musica; go nx-cerrar 2
-go ajustes:4 4; shot 08-ajustes; adb shell input keyevent 4; sleep 2
+for n in 0 2 3 5 6 7 8; do go ajustes:$n 3; shot 60-ajustes-$n; done; adb shell input keyevent 4; sleep 1; go ajustes:4 4; shot 08-ajustes; adb shell input keyevent 4; sleep 2
 adb shell input tap 876 555; sleep 4; shot 09-apps; adb shell input keyevent 4; sleep 2; adb shell input swipe 740 450 740 450 900; sleep 3; shot 09b-ventana; adb shell input keyevent 4; sleep 2
 go nx-dia 4; go nx-viajes 4; shot 10-viaje-dia; go nx-cerrar 2; go ajustes:1 4; shot 11-ajustes-dia; adb shell input keyevent 4; sleep 2
 go nav-ir:39.9700,-0.0500,Burriana 14; shot 12-ruta; go nx-noche 4; shot 12b-ruta-noche; go nx-reposo 4; shot 12c-ruta-reposo; adb shell input tap 500 300; sleep 2; go nx-dia 4; go nav-salir 4; shot 13-tras-ruta

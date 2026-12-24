@@ -34,7 +34,7 @@ android {
     defaultConfig {
         applicationId 'com.lhtrack.app'
         // Android 4.1+: el objetivo del proyecto es revivir pantallas de carro antiguas.
-        minSdk play ? 23 : 21   // LH's Track: la voz natural necesita Android 5
+        minSdk play ? 23 : 21   // LAHLAHI’s Track: la voz natural necesita Android 5
         // 28 a propósito: mantiene el comportamiento probado en pantallas viejas y nuevas (Play exige 36).
         targetSdk play ? 36 : 28
         versionCode 3000 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()   // sube solo en cada compilación: cada APK se instala encima del anterior
@@ -66,7 +66,7 @@ android {
             // -Pcoche: la que va al coche (com.lhtrack.app). Sin él, la del simulador, con los mandos de prueba
             if (project.hasProperty('coche')) debuggable false
             else { applicationIdSuffix '.debug'; versionNameSuffix '-prueba' }
-            manifestPlaceholders = [appLabel: 'LH’s Track']
+            manifestPlaceholders = [appLabel: 'LAHLAHI’s Track']
             if (ksPath) signingConfig signingConfigs.release
         }
     }
@@ -146,7 +146,7 @@ dependencies {
         // la librería trae kotlin-stdlib 1.8 y, por otra dependencia, kotlin-stdlib-jdk8 1.6 (clases repetidas): se alinean
         implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
     }
-    // LH's Track: voz natural y dictado (sherpa-onnx); lo descarga .github/scripts/voz_libs.sh
+    // LAHLAHI’s Track: voz natural y dictado (sherpa-onnx); lo descarga .github/scripts/voz_libs.sh
     implementation files('libs/sherpa.jar')
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
     implementation files(layout.buildDirectory.file('intermediates/hiddenapi/stradaos-legacy-rc.jar')).builtBy(legacyJar)

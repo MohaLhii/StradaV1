@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * LH's Track · diseño «Salpicadero»: la pantalla continúa el salpicadero del Golf. Una consola de aluminio (de día) o
+ * LAHLAHI’s Track · diseño «Salpicadero»: la pantalla continúa el salpicadero del Golf. Una consola de aluminio (de día) o
  * negra (de noche) que sale del borde de abajo, con el mando rojo moleteado del clima convertido en velocímetro y una
  * línea de luz roja que recorre todo el contorno. Todo se dibuja por código en unidades de un lienzo de 600 de alto.
  */
@@ -485,7 +485,7 @@ final class Nx {
     }
 
     static final Path AR = new Path();
-    /** La flecha roja de LH's Track. */
+    /** La flecha roja de LAHLAHI’s Track. */
     static void arrow(Canvas c, float x, float y, float deg, float z) {
         c.save(); c.translate(x, y); c.rotate(deg); c.scale(z, z);
         AR.reset(); AR.moveTo(0, -15); AR.lineTo(11, 13); AR.lineTo(0, 7); AR.lineTo(-11, 13); AR.close();

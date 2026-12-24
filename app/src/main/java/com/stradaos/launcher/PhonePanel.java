@@ -873,7 +873,7 @@ class PhonePanel extends FrameLayout implements TextureView.SurfaceTextureListen
         steps.setOrientation(LinearLayout.VERTICAL);
         String[][] st = {
             {"Instala StradaOS Link", Canal.PLAY ? "En tu celular Android (5 o más nuevo): escanea el código o búscala en Google Play."
-                : "En tu celular Android (5 o más nuevo): escanea el código o entra a la página de LH's Track."},
+                : "En tu celular Android (5 o más nuevo): escanea el código o entra a la página de LAHLAHI’s Track."},
             {"Conecta los dos a la misma red", "Lo más fácil: la pantalla se conecta al punto de acceso (hotspot) del celular."},
             {"Toca «Transmitir» en el celular", "Android te pide permiso cada vez. El sonido sigue por el Bluetooth del carro."},
         };

@@ -159,7 +159,7 @@ public class Updates {
         return r;
     }
 
-    // ── LH's Track: su propia versión, firmada siempre con la misma llave ──
+    // ── LAHLAHI’s Track: su propia versión, firmada siempre con la misma llave ──
     static final String OURS = "https://github.com/MohaLhii/StradaV1/releases/download/rediseno/";
     @SuppressWarnings("deprecation") static int code(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode; } catch (Exception e) { return Integer.MAX_VALUE; } }
     /** Mira si hay una más nueva. Listener: null, null si ya está al día. */

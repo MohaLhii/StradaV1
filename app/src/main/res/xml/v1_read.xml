@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- LH's Track: solo ve las pantallas de la app del coche (com.ts.MainUI), ninguna otra. -->
+<!-- LAHLAHI’s Track: solo ve las pantallas de la app del coche (com.ts.MainUI), ninguna otra. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"

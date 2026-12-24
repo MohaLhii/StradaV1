@@ -17,8 +17,9 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * LH's Track: animación de encendido. Una línea de luz dibuja la flecha del logo, se llena de rojo, aparece el nombre, la
- * flecha vuela a su sitio en el mapa y la luz recorre la barra. Todo dibujado aquí, sin vídeo. Un toque la salta.
+ * LAHLAHI’s Track: animación de encendido. Se enciende un medio reloj, la flecha del logo sube como una aguja y aparece el nombre;
+ * después la esfera baja a su sitio en la pantalla, la flecha vuela al mapa y una luz recorre la barra. Todo dibujado aquí, sin vídeo.
+ * Un toque la salta.
  */
 final class V1Intro extends View {
     static final String[] SND = {"original", "toques", "gota", "respiro", "cuenco", "nada"};
@@ -26,11 +27,11 @@ final class V1Intro extends View {
     static final float LINE = 1.95f, END = 4.4f;
 
     private final float k; private final Runnable skip; private float t = -1, W, H, cx, cy;   // (cx, cy): dónde está el coche en el mapa
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final Path a = new Path(), seg = new Path(), rim = new Path(); private final PathMeasure pa = new PathMeasure(a, false), pr = new PathMeasure(rim, false);
-    private final float[] at = new float[2], tn = new float[2]; private final float[][] sp = new float[70][4]; private static Typeface mark; private MediaPlayer mp;
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final Path a = new Path(), seg = new Path(), rim = new Path(); private final PathMeasure pr = new PathMeasure(rim, false);
+    private final RectF box = new RectF(); private final float[] at = new float[2], tn = new float[2]; private static final String NAME = "LAHLAHI's TRACK"; private static Typeface mark; private MediaPlayer mp;
     V1Intro(Context c, float k, Runnable skip) {
         super(c); this.k = k; this.skip = skip; p.setStrokeJoin(Paint.Join.ROUND); p.setStrokeCap(Paint.Cap.ROUND);
-        java.util.Random r = new java.util.Random(4); for (float[] q : sp) { q[0] = 0.05f + 0.9f * r.nextFloat(); q[1] = 6.283f * r.nextFloat(); q[2] = 40 + 130 * r.nextFloat(); q[3] = 0.25f + 0.35f * r.nextFloat(); }
+        a.moveTo(0, -14); a.lineTo(10, 11); a.lineTo(0, 5); a.lineTo(-10, 11); a.close();   // la flecha del logo
         if (mark == null) try { mark = Typeface.createFromAsset(c.getAssets(), "nx/Marca.ttf"); } catch (Throwable e) { mark = Nx.bold(); }
     }
     static float smooth(float x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
@@ -57,27 +58,36 @@ final class V1Intro extends View {
 
     @Override protected void onDraw(Canvas c) {
         if (t < 0) return; c.save(); c.scale(k, k); W = getWidth() / k; H = getHeight() / k; if (cx == 0) { cx = W / 2; cy = H * 0.47f; }
-        float mv = smooth((t - 2.0f) / 0.55f), x = W / 2 + (cx - W / 2) * mv, y = 235 + (cy - 235) * mv, z = 6.4f + (1.12f - 6.4f) * mv, fi = smooth((t - 1) / 0.35f), tr = smooth((t - 0.18f) / 0.95f), gone = 1 - smooth((t - 2.62f) / 0.25f);
-        if (gone > 0) {
-            c.save(); c.translate(x, y); c.rotate(28 * (1 - mv)); c.scale(z, z);
-            a.reset(); a.moveTo(0, -14); a.lineTo(10, 11); a.lineTo(0, 5); a.lineTo(-10, 11); a.close(); pa.setPath(a, false);
-            float w = smooth((t - 1.15f) / 0.3f) * (1 - smooth((t - 1.95f) / 0.2f));   // estela del logo
-            if (w > 0) for (int i = -1; i < 2; i++) { stroke(0.55f, Nx.alpha(0xFFFF3324, (i == 0 ? 0.35f : 0.55f) * w)); c.drawLine(i * 6, 15, i * 6, 15 + (i == 0 ? 10 : 7.5f) * w, p); }
-            if (t < 0.35f) { float r = Nx.ease(t / 0.3f); fill(Nx.alpha(0xFFFF4033, r * (1 - smooth((t - 0.2f) / 0.15f)))); c.drawCircle(0, -14, (3 + 3 * r) / 6.4f, p); }
-            if (fi > 0) { fill(0xFFFFFFFF); p.setShader(new LinearGradient(0, -14, 0, 11, Nx.alpha(0xFFFF6B4D, fi * gone), Nx.alpha(0xFFD9140D, fi * gone), Shader.TileMode.CLAMP)); c.drawPath(a, p); p.setShader(null); }
-            float len = pa.getLength(); seg.reset(); pa.getSegment(0, len * tr, seg, true);
-            c.save(); if (tr > 0) { if (fi < 1) { for (int i = 3; i > 0; i--) { stroke(2 + i * 1.6f, Nx.alpha(0xFFFF3324, 0.10f * (1 - fi * 0.6f))); c.drawPath(seg, p); } } int q = Math.round(51 + 204 * fi); stroke(2, Nx.alpha(0xFF000000 | 255 << 16 | q << 8 | Math.round(41 + 214 * fi), (0.5f + 0.5f * fi) * gone)); c.drawPath(seg, p); }
-            if (tr > 0 && tr < 1) { seg.reset(); pa.getSegment(len * Math.max(0, tr - 0.22f), len * tr, seg, true); stroke(0.9f, 0xFFFFBFB3); c.drawPath(seg, p); if (pa.getPosTan(len * tr, at, tn)) { for (int i = 3; i > 0; i--) { fill(0x24FFB0A0); c.drawCircle(at[0], at[1], 1.1f + i * 0.9f, p); } fill(0xFFFFFFFF); c.drawCircle(at[0], at[1], 1.1f, p); } }
-            if (fi < 1) for (float[] q : sp) {   // chispas que salta la punta
-                float d = t - 0.18f - q[0] * 0.95f; if (d <= 0 || d >= q[3] || !pa.getPosTan(len * smooth(q[0]), at, tn)) continue;
-                float vx = (float) Math.cos(q[1]) * q[2] / 6.4f, vy = (float) Math.sin(q[1]) * q[2] / 6.4f, X = at[0] + vx * d, Y = at[1] + vy * d + 25 * d * d; stroke(0.28f, Nx.alpha(0xFFFF7340, 1 - d / q[3])); c.drawLine(X, Y, X - vx * 0.05f, Y - vy * 0.05f - 1.2f * d, p);
+        // el logo se dibuja en sus propias unidades (z por unidad), con el centro de la esfera en (0, 38)
+        final float z = 0.74f, ox = W / 2, oy = 265, R = 205; float mv = smooth((t - 1.95f) / 0.55f), out = smooth((t - 1.95f) / 0.3f), gone = 1 - smooth((t - 2.45f) / 0.15f), arc = smooth((t - 0.18f) / 0.70f) * 180;
+        if (arc > 0 && gone > 0) {   // la esfera: se enciende de izquierda a derecha y luego baja a su sitio en la pantalla
+            float q = z + ((Nx.DR - 3) / R - z) * mv, x = ox + (Nx.DCX - ox) * mv, y = oy + 38 * z + (H - Nx.CONSOLE_VH + Nx.DCY - oy - 38 * z) * mv;
+            c.save(); c.translate(x, y); c.scale(q, q); box.set(-R, -R, R, R);
+            for (int i = 3; i >= 0; i--) {   // de fuera a dentro: resplandor y trazo
+                float w = 13.3f + i * 9, al = (i == 0 ? 1 : 0.07f) * gone; stroke(w, Nx.alpha(0xFFFFFFFF, al)); c.drawArc(box, 180, Math.min(112, arc), false, p);
+                if (arc > 120) { stroke(w, Nx.alpha(Nx.RED, al * (i == 0 ? 1 : 1.6f))); c.drawArc(box, 300, arc - 120, false, p); }
             }
-            c.restore(); c.restore();
+            for (int i = 1; i < 12; i++) {
+                float e = smooth((arc - 15 * i) / 14), g = 180 + 15 * i; boolean b = i % 2 == 0; if (e <= 0) continue;
+                stroke(R * (b ? 0.035f : 0.02f), Nx.alpha(g >= 300 ? Nx.RED : 0xFFFFFFFF, gone)); c.save(); c.rotate(g + 90); c.drawLine(0, -R * 0.88f, 0, -R * (0.88f - (b ? 0.14f : 0.08f) * e), p); c.restore();
+            }
+            if (arc < 180) { double g = Math.toRadians(180 + arc); float X = (float) Math.cos(g) * R, Y = (float) Math.sin(g) * R; for (int i = 3; i > 0; i--) { fill(0x2EFF8A7A); c.drawCircle(X, Y, 10 + i * 6, p); } fill(0xFFFFFFFF); c.drawCircle(X, Y, 10, p); }
+            c.restore();
         }
-        float wa = 1 - smooth((t - 1.95f) / 0.25f), wp = smooth((t - 1) / 0.65f);
-        if (wp > 0 && wa > 0) {   // LH'S TRACK, letra a letra
-            String s = "LH'S TRACK"; float size = 38, gap = size * 0.125f, tot = -gap; Paint q = Nx.T; q.setTypeface(mark); q.setTextSize(size); q.setTextAlign(Paint.Align.LEFT); for (int i = 0; i < s.length(); i++) tot += q.measureText(s, i, i + 1) + gap;
-            float X = W / 2 - tot / 2; for (int i = 0; i < s.length(); i++) { float al = Math.max(0, Math.min(1, wp * (s.length() + 3) / 3f - i / 3f)) * wa; q.setTypeface(mark); q.setTextSize(size); q.setColor(Nx.alpha(i < 4 ? 0xFFFF291F : 0xFFFFFFFF, al)); q.setFakeBoldText(i < 4); c.drawText(s, i, i + 1, X, 446, q); X += q.measureText(s, i, i + 1) + gap; } q.setFakeBoldText(false);
+        float seen = smooth((t - 0.35f) / 0.15f) * (1 - smooth((t - 2.62f) / 0.2f));
+        if (seen > 0) {   // la aguja es la flecha del mapa: sube, se pasa un poco, se asienta y vuela a donde está el coche
+            float u = Math.max(0, Math.min(1, (t - 0.42f) / 0.70f)), g = u < 1 ? 186 + 114 * smooth(u) : 300 + 7 * (float) (Math.exp(-(t - 1.12f) * 7) * Math.sin((t - 1.12f) * 26)), fl = smooth((t - 1.95f) / 0.6f); double e = Math.toRadians(g);
+            float x = ox + (float) Math.cos(e) * R * 0.4f * z, y = oy + (38 + (float) Math.sin(e) * R * 0.4f) * z, q = R * 0.0205f * z; x += (cx - x) * fl; y += (cy - y) * fl; q += (1.12f - q) * fl;
+            c.save(); c.translate(x, y); c.rotate((g + 90 - 360) * (1 - fl)); c.scale(q, q);
+            for (int i = 3; i > 0; i--) { stroke(2 + i * 1.8f, Nx.alpha(0xFFFF3324, 0.09f * seen * (1 - fl))); c.drawPath(a, p); }
+            fill(0xFFFFFFFF); p.setShader(new LinearGradient(0, -14, 0, 11, Nx.alpha(0xFFFF6048, seen), Nx.alpha(0xFFD9140D, seen), Shader.TileMode.CLAMP)); c.drawPath(a, p); stroke(2, Nx.alpha(0xFFFFFFFF, seen)); c.drawPath(a, p); c.restore();
+        }
+        float wp = smooth((t - 1.0f) / 0.55f);
+        if (wp > 0 && out < 1) {   // el nombre, con las letras del logo, una a una
+            float size = 40, gap = size * 0.10f, tot = -gap; Paint q = Nx.T; q.setTypeface(mark); q.setTextSize(size); q.setTextAlign(Paint.Align.LEFT); for (int i = 0; i < NAME.length(); i++) tot += q.measureText(NAME, i, i + 1) + gap;
+            float X = W / 2 - tot / 2; for (int i = 0; i < NAME.length(); i++) {
+                float al = Math.max(0, Math.min(1, wp * (NAME.length() + 3) / 3f - i / 3f)); q.setTypeface(mark); q.setTextSize(size); q.setFakeBoldText(i < 9); q.setColor(Nx.alpha(i < 9 ? 0xFFFF3324 : 0xFFFFFFFF, al * (1 - out))); c.drawText(NAME, i, i + 1, X, oy + 38 * z + 66 + 10 * (1 - al), q); X += q.measureText(NAME, i, i + 1) + gap;
+            } q.setFakeBoldText(false);
         }
         float l = (t - LINE) / 0.65f; if (l > 0 && l < 2) {   // la luz recorre la barra, de derecha a izquierda, y rodea el velocímetro
             if (rim.isEmpty()) contour(); float e = smooth(l), len = pr.getLength(), al = 1 - smooth(l - 1); seg.reset(); pr.getSegment(0, len * e, seg, true); glow(c, seg, 5, 0xFFFF2E26, al); stroke(4, Nx.alpha(0xFFFF2E26, 0.9f * al)); c.drawPath(seg, p);

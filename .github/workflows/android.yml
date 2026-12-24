@@ -58,7 +58,7 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk LHs-Track.apk
           SHORT=$(git rev-parse --short HEAD)
           MSG=$(git log -1 --pretty=%s)
-          NOTES=$(printf 'LH´s Track · versión para el Golf.\n\nCompilada del commit %s: %s\n\nNo avisa actualizaciones: vuelve a esta página o usa el enlace fijo:\nhttps://github.com/%s/releases/download/prueba/LHs-Track.apk' "$SHORT" "$MSG" "$GITHUB_REPOSITORY")
+          NOTES=$(printf 'LAHLAHI’s Track · versión para el Golf.\n\nCompilada del commit %s: %s\n\nNo avisa actualizaciones: vuelve a esta página o usa el enlace fijo:\nhttps://github.com/%s/releases/download/prueba/LHs-Track.apk' "$SHORT" "$MSG" "$GITHUB_REPOSITORY")
           git tag -f prueba
           git push -f origin refs/tags/prueba
           if gh release view prueba >/dev/null 2>&1; then

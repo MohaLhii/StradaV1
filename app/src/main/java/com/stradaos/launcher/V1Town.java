@@ -5,7 +5,7 @@ import android.content.Context;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 
-/** LH's Track: en qué pueblo está un punto, sin internet (7.000 pueblos y ciudades de España, de Overture Maps). */
+/** LAHLAHI’s Track: en qué pueblo está un punto, sin internet (7.000 pueblos y ciudades de España, de Overture Maps). */
 final class V1Town {
     private V1Town() { }
     private static String[] n; private static float[] y, x; private static byte[] w;

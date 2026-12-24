@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * LH's Track: destinos de España sin internet (comercios, calles con sus portales y pueblos), de la base que se prepara
+ * LAHLAHI’s Track: destinos de España sin internet (comercios, calles con sus portales y pueblos), de la base que se prepara
  * cada mes con Overture Maps (.github/datos). Aguanta lo que el dictado oye mal: compara cómo suena, no cómo se escribe.
  */
 final class V1Dest {

@@ -954,7 +954,7 @@ public class LiveMapView extends View {
     private int autoLevel(float kmh) {
         int near, far;
         if (speedZoom == 2) { near = far = 17; }                     // 2.49: «Nunca»: siempre cerca
-        else {   // LH's Track: por encima de 60 km/h, mapa alejado siempre (también en 3D); en autovía rápida, un nivel más
+        else {   // LAHLAHI’s Track: por encima de 60 km/h, mapa alejado siempre (también en 3D); en autovía rápida, un nivel más
             near = kmh > 105 ? 14 : kmh > 60 ? 15 : kmh > 35 ? 16 : 17;   // lo más cerca que puede estar a esta velocidad
             far = kmh > 98 ? 14 : kmh > 55 ? 15 : kmh > 30 ? 16 : 17;     // lo más lejos (con el margen); entre los dos, se queda
         }
@@ -1219,7 +1219,7 @@ public class LiveMapView extends View {
         invalidate();
     }
 
-    /** LH's Track: explorar centrado en un punto (para marcar la casa) y cuál es ahora el centro. */
+    /** LAHLAHI’s Track: explorar centrado en un punto (para marcar la casa) y cuál es ahora el centro. */
     void lookAt(double la, double lo, int z) {
         if (!exploring) { savedZoom = zoom; savedUserZoom = userZoom; exploring = true; if (exploreListener != null) exploreListener.onExplore(true); }
         eX = wx(lo); eY = wy(la); zoom = Math.max(MINZ, Math.min(maxZoom(), z)); zv = zFrom = zoom; lastLv = fadeLv = -1; lastTouch = SystemClock.uptimeMillis(); ui.removeCallbacks(returnCheck); invalidate();

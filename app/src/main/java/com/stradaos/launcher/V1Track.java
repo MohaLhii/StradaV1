@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** LH's Track: por dónde pasó cada viaje, para dibujar su recorrido. Se guarda solo en la pantalla (un archivo por viaje). */
+/** LAHLAHI’s Track: por dónde pasó cada viaje, para dibujar su recorrido. Se guarda solo en la pantalla (un archivo por viaje). */
 final class V1Track {
     private V1Track() { }
     private static final int MAX = 400;   // puntos por viaje ya terminado

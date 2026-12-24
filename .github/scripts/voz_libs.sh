@@ -1,5 +1,5 @@
 #!/bin/bash
-# LH's Track: biblioteca de voz (sherpa-onnx, Apache-2.0) para las arquitecturas pedidas. Uso: voz_libs.sh arm64-v8a armeabi-v7a
+# LAHLAHI’s Track: biblioteca de voz (sherpa-onnx, Apache-2.0) para las arquitecturas pedidas. Uso: voz_libs.sh arm64-v8a armeabi-v7a
 set -e
 V=2.0.4; A=/tmp/sherpa-$V.aar
 [ -s $A ] || curl -sSfL -o $A https://github.com/k2-fsa/sherpa-onnx/releases/download/v$V/sherpa-onnx-static-link-onnxruntime-$V.aar
