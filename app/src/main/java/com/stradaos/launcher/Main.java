@@ -8194,14 +8194,14 @@ public class Main extends Activity {
 
     private void nxClockText() {
         nxDialInfo();
-        String[] q = nxNow();
+        String[] q = nxHour();
         String trip = "";
         if (prefs.getBoolean("v1_show_trip", true)) trip = String.format(Nx.ES, "%.1f km", v1TripKm(prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0));
         v1TripShown = System.currentTimeMillis();
         nxClock.set(q[0], "", q[1], q[2], trip);
     }
     /** Hora, fecha y temperatura, como se ven en el reloj y en el cartel de la ruta. */
-    private String[] nxNow() {
+    private String[] nxHour() {
         String fm = prefs.getString("clock", "24");
         boolean h24 = !"12".equals(fm) && ("24".equals(fm) || android.text.format.DateFormat.is24HourFormat(this));
         Date now = new Date();
@@ -9256,7 +9256,7 @@ public class Main extends Activity {
         if (a != null && a.type == RoadInfo.CAM && RoadInfo.alertDist <= 1000) warn = "Radar" + (a.sp > 0 ? " " + a.sp : "") + " · " + Nav.fmtStepDist(RoadInfo.alertDist, mph);
         else if (Nav.nearbyCamera != null && Nav.nearbyCameraDistM >= 0 && Nav.nearbyCameraDistM <= 1000) warn = "Radar · " + Nav.fmtStepDist(Nav.nearbyCameraDistM, mph);
         long min = Math.max(1, Math.round(Nav.remDurS / 60.0)); int late = (int) Math.round(Nav.trafficDelayS / 60.0);
-        if (!Az.on) { String[] q = nxNow(); nxGuide.clock(q[0], q[1], q[2]); }
+        if (!Az.on) { String[] q = nxHour(); nxGuide.clock(q[0], q[1], q[2]); }
         nxGuide.set(icon, txt, street, dist, (float) Math.max(0, Math.min(1, 1 - Nav.distToStepM / 500)), ni, next, Nav.fmtClockEta(this, Nav.remDurS), (min >= 60 ? min / 60 + " h " + min % 60 + " min" : min + " min") + (late >= 2 ? " (+" + late + ")" : ""), Nav.fmtStepDist(Nav.remDistM, mph), warn, late >= 2);
     }
 
