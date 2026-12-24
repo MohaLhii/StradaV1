@@ -427,7 +427,7 @@ public class LiveMapView extends View {
         deleteOld(new File(c.getCacheDir(), "tiles"));
         deleteOld(new File(c.getCacheDir(), "tiles_v2"));
         bright = c.getSharedPreferences("launcher", 0).getInt("map_bright", 1);
-        grid.setColor(MapStyle.now() == MapStyle.MIDNIGHT ? 0xFF1C1D20 : MapStyle.now() == MapStyle.CLEAN ? 0xFFE4E4E2 : Main.MAP_LIGHT ? 0xFFD5D9E0 : 0xFF22252C);
+        grid.setColor(MapStyle.now() == MapStyle.MIDNIGHT ? 0xFF1C1D20 : MapStyle.now() == MapStyle.CLEAN ? 0xFFE4E4E2 : Main.MAP_LIGHT ? 0xFFD5D9E0 : 0xFF101113);
         grid.setStrokeWidth(Math.max(1, s));
         text.setColor(Main.MAP_LIGHT ? 0x99000000 : 0x99FFFFFF);
         text.setTextSize(10 * s);
@@ -1218,6 +1218,15 @@ public class LiveMapView extends View {
         ctlTop = top; ctlBottom = bottom; this.navSide = navSide; navTopY = navTop; this.navReserve = navReserve;
         invalidate();
     }
+
+    /** LH's Track: explorar centrado en un punto (para marcar la casa) y cuál es ahora el centro. */
+    void lookAt(double la, double lo, int z) {
+        if (!exploring) { savedZoom = zoom; savedUserZoom = userZoom; exploring = true; if (exploreListener != null) exploreListener.onExplore(true); }
+        eX = wx(lo); eY = wy(la); zoom = Math.max(MINZ, Math.min(maxZoom(), z)); zv = zFrom = zoom; lastLv = fadeLv = -1; lastTouch = SystemClock.uptimeMillis(); ui.removeCallbacks(returnCheck); invalidate();
+    }
+    double[] center() { return exploring ? new double[]{lat(eY), lon(eX)} : Double.isNaN(dLat) ? null : new double[]{dLat, dLon}; }
+    /** Dónde se ve el coche, en px de la vista (null si el mapa aún no se ha dibujado). */
+    float[] carXY() { return viewCy < 0 || exploring || Double.isNaN(dLat) ? null : new float[]{viewCx, viewCy}; }
 
     /** Entra a «Explorar» desde donde está el carro (sin ubicación todavía no hay nada que explorar). */
     void explore() {

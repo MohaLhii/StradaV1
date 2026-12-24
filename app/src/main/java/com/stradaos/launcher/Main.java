@@ -1023,6 +1023,16 @@ public class Main extends Activity {
                 else if ("pantalla-info".equals(v)) v1HeadUnitInfo();
                 else if ("musica-elegir".equals(v)) v1MusicBrowser();
                 else if ("nx-cerrar".equals(v)) nxClose();
+                else if ("nx-intro".equals(v)) nxIntro();
+                else if (v.startsWith("nx-temp:")) { nxTestTemp = v.substring(8) + "°"; v1RenderIdle(); }
+                else if ("nx-reposo".equals(v)) v1IdleRun.run();
+                else if ("nx-lista".equals(v)) v1ShowTrips();
+                else if (v.startsWith("nx-paso:") && nxSheet instanceof V1Casa) { int q = Integer.parseInt(v.substring(8)); ((V1Casa) nxSheet).onTap(q); }
+                else if ("nx-recorrido".equals(v)) {   // un viaje con su recorrido, solo para capturas
+                    long t0 = System.currentTimeMillis() - 1680000; for (int i = 0; i <= 90; i++) { double u = i / 90.0; V1Track.add(Main.this, t0, 40.0685 - .0815 * u + .006 * Math.sin(u * 11), -.2110 + .1770 * u + .005 * Math.cos(u * 8)); }
+                    V1Track.end(Main.this, t0, t0); org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]")); a.put(new org.json.JSONObject().put("t", t0).put("km", 18.4).put("min", 28).put("l100", 5.5).put("eur", 1.58).put("a", "Alcora").put("b", "Castellón")); prefs.edit().putString("v1_trips", a.toString()).apply();
+                    v1ShowTrip(18.4f, 28, 5.5f, true, 1.01f, 1.58f);
+                }
                 else if ("nx-noche".equals(v) || "nx-dia".equals(v)) { prefs.edit().putString("v1_daynight", "nx-dia".equals(v) ? "day" : "night").apply(); themeForce = true; nxPre = nxShot(); applyTheme(); nxFade(); }
                 else if ("nx-surtidor".equals(v)) v1RefuelDialog(520);
                 else if ("nx-arranque".equals(v)) nxMosaic(null, new Runnable() { public void run() { } });
@@ -1782,6 +1792,9 @@ public class Main extends Activity {
             if (Math.abs(prefs.getFloat("v1_l100", 5f) - 5f) < 0.001f) fe.remove("v1_l100");
             if (Math.abs(prefs.getFloat("v1_fuel_price", 1.45f) - 1.45f) < 0.0005f) fe.remove("v1_fuel_price");
             fe.apply();
+        }
+        if (!prefs.getBoolean("v1_init14", false)) {   // LH's Track 3.26: velocímetro y sin recuadro de música (se cambian en Ajustes)
+            prefs.edit().putBoolean("v1_init14", true).putString("v1_dial", "velocidad").putBoolean("v1_ahora", false).putBoolean("v1_musica", false).apply();
         }
         if (!prefs.getBoolean("v1_init12", false)) {   // LH's Track: 24 horas de fábrica
             SharedPreferences.Editor ck = prefs.edit().putBoolean("v1_init12", true); if ("auto".equals(prefs.getString("clock", ""))) ck.remove("clock"); ck.apply();
@@ -4330,6 +4343,7 @@ public class Main extends Activity {
             if (crPill != null && !v1Idle && crPill.getVisibility() == View.GONE) crPill.setVisibility(View.VISIBLE);
             if (v1IdleBox != null && v1IdleBox.getVisibility() != View.VISIBLE) v1ClockVis();
             nxStripFit(0);
+            if (nxDash != null) nxDash.nav(false);
             if (nxOn() && v1Hud != null && !v1Idle && v1Hud.getVisibility() == View.GONE && prefs.getBoolean("v1_show_compass", true)) v1Hud.setVisibility(View.VISIBLE);
             mapTagBox.setVisibility(V1_LOCKED && mapTagBox == crSearch ? View.GONE : View.VISIBLE);
             return;
@@ -4387,7 +4401,8 @@ public class Main extends Activity {
         if (crPill != null) crPill.setVisibility(View.GONE);   // el cartel ocupa toda la parte de arriba
         if (nxOn() && v1Hud != null) v1Hud.setVisibility(View.GONE);
         nxStripFit(navHud != null ? navHud.getHeight() / s : 0);
-        if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE && !v1Idle) v1IdleBox.setVisibility(View.GONE);
+        if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE && (!v1Idle || nxDash != null)) v1IdleBox.setVisibility(View.GONE);
+        if (nxDash != null) nxDash.nav(true);
         if (navEtaTv != null && v1NextBox != null) {
             long min = Math.max(1, Math.round(Nav.remDurS / 60.0));
             String t = min >= 60 ? (min / 60) + " h " + (min % 60) + " min" : min + " min";
@@ -7679,7 +7694,7 @@ public class Main extends Activity {
             liveMap.setPads(p[11] * s, p[12] * s, vertical || nxOn() ? p[13] * s : 0);
             liveMap.setBottomCover(p[13] * s);
             if (nxOn() && Az.on) liveMap.setAttributionCentered((Az.W + (mapW - Az.W) / 2) * s, (boardH - 6) * s);
-            else if (nxOn()) liveMap.setAttributionCentered((234 + (mapW - 234 - (nxPlayer != null ? 436 : 0)) / 2) * s, (boardH - 94 - 6) * s);
+            else if (nxOn()) liveMap.setAttributionCentered((278 + (mapW - 278 - (nxPlayer != null ? 436 : 0)) / 2) * s, (boardH - 94 - 6) * s);
             else liveMap.setAttributionCentered((p[11] + (mapW - p[11] - p[12]) / 2) * s, (boardH - 4) * s);
         }
         for (View v : new View[]{crPanel, crHandle, crNavBox, crSearch, crPill, crCtl, crStripBox, crObdBox}) crDirty(v);
@@ -7786,7 +7801,7 @@ public class Main extends Activity {
         crClock = true;
         crPanes.clear();
         crTabIcs.clear();
-        nxConsole = null; nxDial = null; nxClock = null; nxStrip = null; nxPlayer = null;
+        nxConsole = null; nxDial = null; nxClock = null; nxStrip = null; nxPlayer = null; nxDash = null;
         if (nxOn()) { nxBuild(); return; }
         crBuildNav();
         crBuildPill();
@@ -7817,6 +7832,7 @@ public class Main extends Activity {
     private Nx.Console nxConsole;
     private Nx.Dial nxDial;
     private Nx.Clock nxClock;
+    private Nx.Dash nxDash;   // lo de abajo en reposo: límite, velocímetro y brújula
     private Nx.Strip nxStrip;
     private Nx.Player nxPlayer;
     private static boolean nxBooted;
@@ -7898,18 +7914,18 @@ public class Main extends Activity {
         Nx.Num dir = new Nx.Num() { public float get() { return liveMap != null ? liveMap.carBearing() : 0; } };
         Runnable cTap = new Runnable() { public void run() { if (liveMap != null) liveMap.autoZoom(); } }, cHold = new Runnable() { public void run() { v1CanExplorer(); } };
         v1Hud = Az.on ? new Az.Compass(this, s, LIGHT, dir, cTap, cHold) : new Nx.Compass(this, s, LIGHT, dir, cTap, cHold);
-        if (Az.on) place(board, v1Hud, 0, 0, Az.Compass.Z, Az.Compass.Z); else place(board, v1Hud, 4, 4, Nx.Compass.Z, Nx.Compass.Z);
+        if (Az.on) place(board, v1Hud, 0, 0, Az.Compass.Z, Az.Compass.Z); else place(board, v1Hud, 0, 0, Nx.Compass.VW, Nx.Compass.VH);
         if (!prefs.getBoolean("v1_show_compass", true)) v1Hud.setVisibility(View.GONE);
         // mandos del mapa
         String dn = prefs.getString("v1_daynight", "auto");
-        String[] sIc = {"plus", "minus", "locate", "home", "day".equals(dn) ? "sun" : "night".equals(dn) ? "moon" : "daynight"};
+        String[] sIc = {"plus", "minus", "center", "home", "day".equals(dn) ? "sun" : "night".equals(dn) ? "moon" : "daynight"};
         Nx.Pick sTap = new Nx.Pick() { public void on(int i) {
                 if (i == 3) { navigateSavedSlot("nav_home", "Casa"); return; }
                 if (i == 4) { nxDayNight(); return; }
                 if (liveMap == null) return;
                 if (i == 2) liveMap.autoZoom(); else liveMap.zoomBy(i == 0 ? 1 : -1);
             } }, sHold = new Nx.Pick() { public void on(int i) {
-                if (i == 3) { toast("Cambia tu casa en Navegar, manteniendo pulsado «Casa»"); openNavSearch(); }
+                if (i == 3) nxAskPlace("nav_home");   // cambiar dónde está la casa
             } };
         nxStrip = Az.on ? new Az.Strip(this, s, LIGHT, sIc, sTap, sHold) : new Nx.Strip(this, s, LIGHT, sIc, sTap, sHold);
         place(board, nxStrip, 0, 92, Az.on ? 78 : 74, Az.on ? 330 : 304);
@@ -7922,7 +7938,7 @@ public class Main extends Activity {
             if (obdBar != null) obdBar.setColors(Cristal.text(LIGHT), Cristal.muted(LIGHT));
         }
         // lo que suena: CarPlay, Bluetooth o el USB
-        if (prefs.getBoolean("v1_ahora", true) || prefs.getBoolean("v1_musica", false)) {
+        if (prefs.getBoolean("v1_ahora", false) || prefs.getBoolean("v1_musica", false)) {
             if (v1zlink == null && V1Zlink.maybe(this)) { v1zlink = new V1Zlink(this, new NowPlaying.Listener() { public void onTrack(NowPlaying.Track t) { showTrack(t); } }); v1zlink.start(); }
             Nx.Pick nTap = new Nx.Pick() { public void on(int i) {
                 if (i > 0) { nxMedia(i - 2); if (nxPlayer != null) nxPlayer.invalidate(); }
@@ -7950,7 +7966,9 @@ public class Main extends Activity {
             keys.add(new Nx.Key(t.startsWith("fn:") ? t.substring(3) : "", v1Short(t, i), bmp, new Runnable() { public void run() { runDock(n); } },
                 new Runnable() { public void run() { if ("fn:carset".equals(t)) pickCarSettings(); else dockMenu(n, null); } }));
         }
-        keys.add(new Nx.Key("flag", "Fin viaje", null, new Runnable() { public void run() { nxFinish(); } }, new Runnable() { public void run() { nxLastFuel(); } }));
+        for (int i = 1; i < keys.size(); i++) if ("carplay".equals(keys.get(i).icon)) { keys.add(0, keys.remove(i)); break; }   // CarPlay, siempre la primera
+        if (!Az.on) keys.add(new Nx.Key("recent", "Mis viajes", null, new Runnable() { public void run() { nxTripSheet(nxTrips(true), "Mis viajes", null, false); } }, null));
+        keys.add(new Nx.Key("flag", "Fin viaje", null, new Runnable() { public void run() { nxFinish(); } }, null));
         if (prefs.getBoolean("v1_musica", false)) keys.add(new Nx.Key("music", "Música", null, new Runnable() { public void run() { v1MusicBrowser(); } }, null));
         keys.add(new Nx.Key("apps", "Apps", null, new Runnable() { public void run() { openDrawer(); } }, null));
         keys.add(new Nx.Key("settings", "Ajustes", null, new Runnable() { public void run() { openSettings(); } }, null));
@@ -7963,7 +7981,8 @@ public class Main extends Activity {
         nxDial = Az.on ? new Az.Dial(this, s, LIGHT, useMph(), dTap, dHold) : new Nx.Dial(this, s, useMph(), dTap, dHold);
         nxDial.setContentDescription("Viaje");
         nxDialInfo();
-        if (Az.on) place(board, nxDial, 0, 0, Az.W, Az.DH); else place(board, nxDial, 0, H - Nx.CONSOLE_VH + Nx.DCY - 124, Nx.DV, Nx.DV);
+        if (Az.on) place(board, nxDial, 0, 0, Az.W, Az.DH); else place(board, nxDial, 0, H - Nx.CONSOLE_VH + Nx.DCY - Nx.DY, Nx.DVW, Nx.DVH);
+        if (!Az.on) { nxDash = new Nx.Dash(this, s, useMph(), dir); place(board, nxDash, 0, H - Nx.Dash.VH, W0, Nx.Dash.VH); nxDash.setVisibility(View.GONE); }
         crLimit();
         // reloj colgado del borde de arriba
         nxClock = Az.on ? new Az.Clock(this, s, LIGHT, trips) : new Nx.Clock(this, s, LIGHT, trips);
@@ -7988,6 +8007,7 @@ public class Main extends Activity {
     /** Arranque: suben la consola y el mando, la flecha recorre el contorno encendiéndolo y la aguja hace su barrido. */
     private void nxBoot() {
         if (Az.on) { nxBootAz(); return; }
+        if (prefs.getBoolean("v1_intro", true)) { nxIntro(); return; }
         final Nx.Console c = nxConsole; final Nx.Dial d = nxDial; final Nx.Clock k = nxClock;
         final View st = nxStrip, pl = nxPlayer, hu = v1Hud, pi = crPill;
         final float px = pi != null ? pi.getTranslationX() : 0, sx = st.getTranslationX();
@@ -8012,6 +8032,37 @@ public class Main extends Activity {
                 st.setTranslationX(sx + 90 * s * side); if (pl != null) pl.setTranslationX(470 * s * side);
             }
             if (t >= 2.6f || c != nxConsole) { d.setSweep(-1); c.setIntro(1); a.cancel(); }
+        } });
+        a.start();
+    }
+
+    private V1Intro nxIntroV;
+    /** Animación de encendido: se dibuja el logo y su luz enciende la pantalla. Un toque la salta. */
+    private void nxIntro() {
+        if (nxIntroV != null || nxConsole == null || liveMap == null || nxSheet != null || settingsView != null || drawer != null) return;
+        final Nx.Console c = nxConsole; final Nx.Dial d = nxDial; final View k = nxClock, st = nxStrip, pl = nxPlayer, hu = v1Hud, pi = crPill, nv = crNavBox;
+        final float px = pi != null ? pi.getTranslationX() : 0, sx = st.getTranslationX();
+        final V1Intro.Cover cv = new V1Intro.Cover(this, s); final boolean[] end = {false}; final V1Intro[] me = new V1Intro[1];
+        final Runnable stop = new Runnable() { public void run() {
+            if (end[0]) return; end[0] = true; nxIntroV = null; me[0].quiet(); root.removeView(me[0]); if (cv.getParent() != null) ((ViewGroup) cv.getParent()).removeView(cv);
+            c.setAlpha(1); d.setAlpha(1); d.setSweep(-1); k.setTranslationY(0); st.setTranslationX(sx); if (hu != null) hu.setTranslationX(0); if (pi != null) pi.setTranslationX(px); if (pl != null) pl.setAlpha(1); if (nv != null) nv.setAlpha(1); v1Wake();
+        } };
+        final V1Intro v = new V1Intro(this, s, stop); me[0] = v; nxIntroV = v; h.removeCallbacks(v1IdleRun);
+        board.addView(cv, Math.max(0, board.indexOfChild(c)), new FrameLayout.LayoutParams(-1, -1)); root.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        final android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0, 1);
+        a.setDuration(1000); a.setRepeatCount(android.animation.ValueAnimator.INFINITE); a.setInterpolator(new android.view.animation.LinearInterpolator());
+        a.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() { float t = -1; long was, born = SystemClock.uptimeMillis(); int calm; public void onAnimationUpdate(android.animation.ValueAnimator x) {
+            if (end[0] || c != nxConsole) { a.cancel(); stop.run(); return; }
+            long now = SystemClock.uptimeMillis(), dt = was > 0 ? now - was : 0; was = now;
+            if (t < 0) {   // en negro hasta que la pantalla deja de atascarse cargando, para que imagen y sonido vayan a la vez
+                calm = dt > 0 && dt < 45 ? calm + 1 : 0; if (calm < 6 && now - born < 3500) dt = -1; else { t = 0; float[] q = liveMap != null ? liveMap.carXY() : null; if (q != null) { v.car(q[0], q[1]); cv.car(q[0], q[1]); } else cv.car(root.getWidth() / 2f, root.getHeight() * 0.47f); v.play(Main.this, prefs.getString("v1_intro_son", "original"), new float[]{0.25f, 0.55f, 1f}[Math.max(0, Math.min(2, prefs.getInt("v1_intro_vol", 1)))]); dt = 0; }
+            }
+            if (t >= 0) t += Math.min(120, dt) / 1000f;
+            v.at(t); cv.at(t);
+            float al = V1Intro.smooth((t - 2.4f) / 0.3f); c.setAlpha(al); d.setAlpha(al); if (pl != null) pl.setAlpha(V1Intro.smooth((t - 2.9f) / 0.4f)); if (nv != null) nv.setAlpha(V1Intro.smooth((t - 2.6f) / 0.4f));
+            d.setSweep(t < 2.6f ? 0 : Math.min(1, (t - 2.6f) / 1.15f));
+            k.setTranslationY(-150 * s * (1 - Nx.ease((t - 2.57f) / 0.55f))); float side = 1 - Nx.ease((t - 2.7f) / 0.5f); if (hu != null) hu.setTranslationX(-240 * s * side); if (pi != null) pi.setTranslationX(px + 260 * s * side); st.setTranslationX(sx + 100 * s * (1 - Nx.ease((t - 2.8f) / 0.5f)));
+            if (t > V1Intro.END) { a.cancel(); if (!end[0]) { end[0] = true; nxIntroV = null; root.removeView(v); board.removeView(cv); d.setSweep(-1); v1Wake(); h.postDelayed(new Runnable() { public void run() { v.quiet(); } }, 3000); } }
         } });
         a.start();
     }
@@ -8119,7 +8170,7 @@ public class Main extends Activity {
     // ── la pieza grande: gasto del viaje, reloj de agujas, límite de la vía o aceite (mantener pulsada para cambiar) ──
     static final String[] NX_DIAL = {"gasto", "reloj", "limite", "aceite", "velocidad"};
     static final String[] NX_DIAL_N = {"D1  Gasto del viaje", "D2  Reloj de agujas", "D3  Límite de la vía", "D4  Cambio de aceite", "D5  Velocidad"};
-    private int nxDialMode() { String v = prefs.getString("v1_dial", "gasto"); for (int i = 0; i < NX_DIAL.length; i++) if (NX_DIAL[i].equals(v)) return i; return 0; }
+    private int nxDialMode() { String v = prefs.getString("v1_dial", "velocidad"); for (int i = 0; i < NX_DIAL.length; i++) if (NX_DIAL[i].equals(v)) return i; return 0; }
     private float nxSpeed; private boolean nxSpeedOk;
     private void nxDialPick() {
         new TB(this, dlg()).setTitle("Qué enseña esta pieza").setItems(NX_DIAL_N, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
@@ -8137,28 +8188,30 @@ public class Main extends Activity {
             long t0 = prefs.getLong("v1_trip_t0", 0); float km = t0 > 0 ? v1TripKm(prefs.getFloat("v1_trip_m", 0) / 1000f) : 0, l = v1ts != null ? v1ts.aveL100() : Float.NaN;
             long min = t0 > 0 ? Math.max(0, (prefs.getLong("v1_trip_last", t0) - t0) / 60000) : 0;
             nxDial.setInfo(m, String.format(Nx.ES, "%.2f €", km * (Float.isNaN(l) ? v1L100() : l) / 100f * v1Price()), Nx.TripView.dur(min), "Este viaje", min >= 60 ? 1 : min / 60f);
-        } else if (m == Nx.Dial.SPEED) nxDial.setInfo(m, nxSpeedOk ? String.valueOf(Math.round(nxSpeed)) : "––", useMph() ? "mph" : "km/h", "", nxSpeed / (useMph() ? 130 : 200));
+        } else if (m == Nx.Dial.SPEED) nxDial.setInfo(m, nxSpeedOk ? String.valueOf(Math.round(nxSpeed)) : "––", useMph() ? "mph" : "km/h", "", nxSpeed / (useMph() ? 140 : 200));
         else nxDial.setInfo(m, "", "", "", 0);
     }
 
     private void nxClockText() {
         nxDialInfo();
+        String[] q = nxNow();
+        String trip = "";
+        if (prefs.getBoolean("v1_show_trip", true)) trip = String.format(Nx.ES, "%.1f km", v1TripKm(prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0));
+        v1TripShown = System.currentTimeMillis();
+        nxClock.set(q[0], "", q[1], q[2], trip);
+    }
+    /** Hora, fecha y temperatura, como se ven en el reloj y en el cartel de la ruta. */
+    private String[] nxNow() {
         String fm = prefs.getString("clock", "24");
         boolean h24 = !"12".equals(fm) && ("24".equals(fm) || android.text.format.DateFormat.is24HourFormat(this));
         Date now = new Date();
-        String d = I18n.sdf("EEEE d MMM").format(now).replace(".", "");
+        String d = I18n.sdf("EEE d MMM").format(now).replace(".", "");
         int t = fyt != null ? fyt.tempDeci : Integer.MIN_VALUE;
         if (t == Integer.MIN_VALUE && v1ts != null) t = V1Ts.tempDeci();
-        String temp = t != Integer.MIN_VALUE ? String.format(Nx.ES, "%.1f °C", t / 10f) : weatherNow != null ? deg(weatherNow.temp) : "";
-        String trip = "";
-        if (prefs.getBoolean("v1_show_trip", true)) {
-            float km = v1TripKm(prefs.getLong("v1_trip_t0", 0) > 0 ? prefs.getFloat("v1_trip_m", 0) / 1000f : 0), l = v1ts != null ? v1ts.aveL100() : Float.NaN;
-            trip = Float.isNaN(l) ? String.format(Nx.ES, "%.1f km    ≈%.1f L/100", km, v1L100()) : String.format(Nx.ES, "%.1f km    %.1f L/100", km, l);
-        }
-        v1TripShown = System.currentTimeMillis();
-        nxClock.set(I18n.sdf(h24 ? "HH:mm" : "h:mm").format(now), "", prefs.getBoolean("v1_show_date", true) ? d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1) : "",
-            prefs.getBoolean("v1_show_temp", true) ? temp : "", trip);
+        String temp = nxTestTemp != null ? nxTestTemp : t != Integer.MIN_VALUE ? String.format(Nx.ES, "%.0f°", t / 10f) : weatherNow != null ? deg(weatherNow.temp) : "";
+        return new String[]{I18n.sdf(h24 ? "HH:mm" : "h:mm").format(now), prefs.getBoolean("v1_show_date", true) ? d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1) : "", prefs.getBoolean("v1_show_temp", true) ? temp : ""};
     }
+    private String nxTestTemp;   // solo para las capturas
 
     // ── pantallas completas: suben desde la consola y se cierran con ✕ o «atrás» ──
     private View nxSheet;
@@ -8200,21 +8253,45 @@ public class Main extends Activity {
             Nx.Trip t = new Nx.Trip(); t.live = true; t.t = t0; t.km = v1TripKm(prefs.getFloat("v1_trip_m", 0) / 1000f);
             t.min = Math.max(1, (prefs.getLong("v1_trip_last", t0) - t0) / 60000);
             float c = v1ts != null ? v1ts.aveL100() : Float.NaN; t.l100 = Float.isNaN(c) ? v1L100() : c; t.eur = t.km * t.l100 / 100f * v1Price();
-            t.a = prefs.getString("v1_trip_a", ""); if (odoLast != null) t.b = V1Town.at(this, odoLast.getLatitude(), odoLast.getLongitude());
+            t.a = prefs.getString("v1_trip_a", ""); t.b = v1TownHere();
             if (t.km >= 0.1f) l.add(t);
         }
         return l;
     }
 
     private void nxTripSheet(List<Nx.Trip> l, String title, String note, boolean auto) {
+        if (Az.on) { nxTripSheetAz(l, title, note, auto); return; }
+        nxTripView(l, "Mis viajes".equals(title) || l.isEmpty() ? null : l.get(l.size() - 1), title, note, auto);
+    }
+    /** one = null: la lista de viajes; si no, el resumen de ese. */
+    private void nxTripView(final List<Nx.Trip> l, final Nx.Trip one, String title, String note, boolean auto) {
+        try {
+            Nx.fonts(this);
+            V1Trips v = new V1Trips(this, s, LIGHT, l, one, title, note, v1Price(), new V1Trips.Act() {
+                public void close() { nxClose(); }
+                public void fuel() { nxLastFuel(); }
+                public void list() { nxTripView(nxTrips(true), null, "Mis viajes", null, false); }
+                public void open(Nx.Trip t) { nxTripView(l, t, t.live ? "Viaje en marcha" : "Viaje", null, false); }
+                public double[] track(Nx.Trip t) { return V1Track.load(Main.this, t.t, t.live); }
+                public void fix(final Nx.Trip t) {
+                    new TB(Main.this, dlg()).setTitle("Corregir este viaje").setItems(new String[]{String.format(Nx.ES, "Consumo: %.1f L/100", t.l100), String.format(Nx.ES, "Kilómetros: %.1f km", t.km)},
+                        new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { nxFixTrip(t, w == 1); } }).setNegativeButton("Cancelar", null).show();
+                }
+            });
+            if (v1ts != null && one != null && one == l.get(l.size() - 1)) v.range = v1ts.rangeKm();
+            nxOpen(v);
+            if (auto) h.postDelayed(nxAuto, 45000);   // si empiezas a conducir, no se queda tapando el mapa
+        } catch (Throwable e) { Guard.log("Viajes: " + e); }
+    }
+    private void nxTripSheetAz(List<Nx.Trip> l, String title, String note, boolean auto) {
         try {
             Nx.fonts(this);
             Runnable fuel = new Runnable() { public void run() { nxLastFuel(); } };
             Nx.TripView v = Az.on ? new Az.Trips(this, s, LIGHT, l, title, note, v1Price(), nxCloseRun, fuel) : new Nx.TripView(this, s, LIGHT, l, title, note, v1Price(), nxCloseRun, fuel);
             if (v1ts != null) v.range = v1ts.rangeKm();
             final Nx.TripView fv = v;
-            v.fix = new Runnable() { public void run() { nxFixTrip(fv, false); } };
-            v.fixKm = new Runnable() { public void run() { nxFixTrip(fv, true); } };
+            v.fix = new Runnable() { public void run() { nxFixTrip(fv.list.get(fv.sel), false); } };
+            v.fixKm = new Runnable() { public void run() { nxFixTrip(fv.list.get(fv.sel), true); } };
             nxOpen(v);
             if (auto) h.postDelayed(nxAuto, 45000);   // si empiezas a conducir, no se queda tapando el mapa
         } catch (Throwable e) { Guard.log("Viajes: " + e); }
@@ -8257,8 +8334,7 @@ public class Main extends Activity {
     }
 
     /** Corrige a mano el consumo o los km de un viaje con lo que marca el cuadro. */
-    private void nxFixTrip(final Nx.TripView v, final boolean km) {
-        final Nx.Trip t = v.list.get(v.sel);
+    private void nxFixTrip(final Nx.Trip t, final boolean km) {
         Nx.Price done = new Nx.Price() { public void set(float x) {
             float l = km ? t.l100 : x, k = km ? x : t.km;
             try {
@@ -8266,6 +8342,7 @@ public class Main extends Activity {
                 for (int i = 0; i < a.length(); i++) { org.json.JSONObject o = a.getJSONObject(i); if (o.optLong("t") == t.t) { o.put("km", k).put("l100", l).put("eur", k * l / 100f * v1Price()); } }
                 prefs.edit().putString("v1_trips", a.toString()).putFloat("v1_l100", l).apply();
             } catch (Throwable ignored) { }
+            if (!Az.on) { List<Nx.Trip> a = nxTrips(false); for (Nx.Trip q : a) if (q.t == t.t) { nxTripView(a, q, "Viaje corregido", null, false); return; } }
             nxTripSheet(nxTrips(false), "Mis viajes", null, false);
         } };
         nxOpen(nxPumpView(km ? "Kilómetros del viaje" : "Consumo del cuadro", "Pon lo que marca el cuadro para este viaje.", 0, done).kind(km ? 2 : 1, km ? t.km : t.l100));
@@ -8275,7 +8352,7 @@ public class Main extends Activity {
         return Az.on ? new Az.Pump(this, s, LIGHT, title, sub, p, ok, nxCloseRun) : new Nx.Pump(this, s, LIGHT, title, sub, p, ok, nxCloseRun);
     }
 
-    /** Mantener pulsado «Fin viaje»: precio del último repostaje. */
+    /** «Mis viajes», Cambiar el precio: a cuánto fue el último repostaje. */
     private void nxLastFuel() {
         long at = prefs.getLong("v1_fuel_at", 0);
         String was = at > 0 ? " Guardado el " + new java.text.SimpleDateFormat("d 'de' MMMM", Nx.ES).format(new Date(at)) + "." : "";
@@ -8285,7 +8362,7 @@ public class Main extends Activity {
                 org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
                 if (a.length() > 0) { org.json.JSONObject o = a.getJSONObject(a.length() - 1); o.put("eur", o.optDouble("km") * o.optDouble("l100") / 100 * p); prefs.edit().putString("v1_trips", a.toString()).apply(); }
             } catch (Throwable ignored) { }
-            nxTripSheet(nxTrips(true), "Mis viajes", String.format(Nx.ES, "Precio guardado: %.3f €/L. El último viaje ya está recalculado.", p), false);
+            nxTripSheet(nxTrips(true), "Mis viajes", String.format(Nx.ES, "Precio guardado: %.3f €/L", p), false);
         } }));
     }
 
@@ -8540,7 +8617,7 @@ public class Main extends Activity {
     /** StradaV1: el reloj del centro se ve siempre (también fuera del reposo); se esconde solo con el cartel de la ruta. */
     private void v1ClockVis() {
         if (v1IdleBox == null) return;
-        boolean show = v1Idle || Nav.active == null;
+        boolean show = Nav.active == null || v1Idle && nxDash == null;   // con ruta, el reloj va dentro del cartel
         v1IdleBox.animate().cancel();
         v1IdleBox.setAlpha(1f);
         v1IdleBox.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -8577,7 +8654,7 @@ public class Main extends Activity {
 
     /** Lo que flota sobre el mapa (la guía de la ruta, si hay, se queda a la vista). */
     private View[] v1Floating() {
-        return new View[]{nxOn() ? null : v1Rail, crSearch, crPill, crCtl, crStripBox, crObdBox, crHandle, v1Hud, v1MusicBox,
+        return new View[]{nxOn() ? null : v1Rail, crSearch, crPill, crCtl, crStripBox, crObdBox, crHandle, v1Hud, v1MusicBox, nxDash != null ? nxPlayer : null,
             Nav.active != null ? null : crNavBox};
     }
 
@@ -8586,7 +8663,8 @@ public class Main extends Activity {
         if (nxSheet != null || settingsView != null || drawer != null) { h.postDelayed(v1IdleRun0(), V1_IDLE_MS); return; }
         v1Idle = true;
         nxDock(false);
-        if (v1IdleBox != null) {   // en reposo: solo el mapa, la hora y la temperatura de fuera
+        if (nxDash != null) { nxDash.nav(Nav.active != null); nxDash.animate().cancel(); nxDash.setAlpha(0f); nxDash.setTranslationY(40 * s); nxDash.setVisibility(View.VISIBLE); nxDash.animate().alpha(1f).translationY(0).setStartDelay(250).setDuration(600).start(); }
+        if (v1IdleBox != null && (nxDash == null || Nav.active == null)) {   // en reposo: solo el mapa, la hora y la temperatura de fuera
             v1RenderIdle();
             if (v1IdleBox.getVisibility() != View.VISIBLE) {
                 v1IdleBox.setAlpha(0f); v1IdleBox.setVisibility(View.VISIBLE);
@@ -8611,6 +8689,7 @@ public class Main extends Activity {
             v1Idle = false;
             v1ClockVis();
             nxDock(true);
+            if (nxDash != null) { final View q = nxDash; q.animate().cancel(); q.animate().alpha(0f).setStartDelay(0).setDuration(200).withEndAction(new Runnable() { public void run() { if (!v1Idle) q.setVisibility(View.GONE); } }).start(); }
             for (View v : v1Floating()) {
                 if (v == null) continue;
                 v.animate().cancel();
@@ -8659,15 +8738,31 @@ public class Main extends Activity {
         if (prefs.getLong("v1_trip_t0", 0) == 0) { e.putLong("v1_trip_t0", now).putFloat("v1_trip_m", 0).putString("v1_trip_a", "").putString("v1_trip_b", ""); v1Town("v1_trip_a"); v1TownAt = now; }
         else if (now - v1TownAt > 60000) { v1TownAt = now; v1Town("v1_trip_b"); }   // por si la pantalla se apaga sin avisar
         if (v1Parked) { v1Parked = false; if (nxSheet != null && nxSheet == v1ParkView) nxClose(); v1ParkView = null; }
-        e.putFloat("v1_trip_m", prefs.getFloat("v1_trip_m", 0) + m).putLong("v1_trip_last", now).apply();
+        e.putFloat("v1_trip_m", prefs.getFloat("v1_trip_m", 0) + m).putLong("v1_trip_last", now);
+        if (odoLast != null) e.putFloat("v1_last_y", (float) odoLast.getLatitude()).putFloat("v1_last_x", (float) odoLast.getLongitude());
+        e.apply();
+        if (odoLast != null) V1Track.add(this, prefs.getLong("v1_trip_t0", now), odoLast.getLatitude(), odoLast.getLongitude());
         if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE && now - v1TripShown > 3000) v1RenderIdle();
+    }
+
+    /** Dónde está el coche: el GPS o, sin señal (en el garaje), el último sitio por el que pasó. */
+    private double[] v1Where() {
+        if (odoLast != null) return new double[]{odoLast.getLatitude(), odoLast.getLongitude()};
+        return prefs.contains("v1_last_y") ? new double[]{prefs.getFloat("v1_last_y", 0), prefs.getFloat("v1_last_x", 0)} : null;
+    }
+    private String v1TownHere() { double[] w = v1Where(); return w == null ? "" : V1Town.at(this, w[0], w[1]); }
+    /** De dónde salió un viaje sin nombre: del primer punto de su recorrido o de donde acabó el anterior. */
+    private String v1TownFrom(long t0, org.json.JSONArray a) {
+        double[] p = V1Track.load(this, t0, true); if (p != null) { String t = V1Town.at(this, p[0], p[1]); if (t.length() > 0) return t; }
+        org.json.JSONObject o = a.length() > 0 ? a.optJSONObject(a.length() - 1) : null; String b = o != null ? o.optString("b") : "";
+        return b.length() > 0 ? b : v1TownHere();
     }
 
     private long v1TownAt;
     /** Guarda (en segundo plano) el pueblo en el que estamos. */
     private void v1Town(final String key) {
-        final Location l = odoLast; if (l == null) return;
-        new Thread(new Runnable() { public void run() { String t = V1Town.at(getApplicationContext(), l.getLatitude(), l.getLongitude()); if (t.length() > 0) prefs.edit().putString(key, t).apply(); } }, "v1pueblo").start();
+        final double[] l = v1Where(); if (l == null) return;
+        new Thread(new Runnable() { public void run() { String t = V1Town.at(getApplicationContext(), l[0], l[1]); if (t.length() > 0) prefs.edit().putString(key, t).apply(); } }, "v1pueblo").start();
     }
 
     /**
@@ -8809,6 +8904,7 @@ public class Main extends Activity {
 
     private void v1EndTripNow(boolean force, V1Read.Data rd) {
         long t0 = prefs.getLong("v1_trip_t0", 0), last = prefs.getLong("v1_trip_last", 0);
+        final boolean had = t0 > 0;   // false: la pantalla no contó este viaje, lo cuenta el coche
         float km = v1TripKm(prefs.getFloat("v1_trip_m", 0) / 1000f);
         if (rd != null && rd.km < km * 0.6f - 1) rd = null;   // el coche ya empezó a contar otro viaje: no es el que se cierra
         if (rd != null && t0 == 0) { t0 = System.currentTimeMillis() - Math.max(1, rd.min) * 60000L; last = System.currentTimeMillis(); }
@@ -8827,9 +8923,9 @@ public class Main extends Activity {
             org.json.JSONArray a = new org.json.JSONArray(prefs.getString("v1_trips", "[]"));
             org.json.JSONObject o = new org.json.JSONObject();
             o.put("t", t0); o.put("km", km); o.put("min", min); o.put("l100", l100); o.put("eur", euros);
-            o.put("a", prefs.getString("v1_trip_a", ""));
-            if (odoLast != null) { o.put("b", V1Town.at(this, odoLast.getLatitude(), odoLast.getLongitude())); o.put("y", Math.round(odoLast.getLatitude() * 1e4) / 1e4); o.put("x", Math.round(odoLast.getLongitude() * 1e4) / 1e4); }
-            else o.put("b", prefs.getString("v1_trip_b", ""));
+            String from = prefs.getString("v1_trip_a", ""), to = v1TownHere(); double[] at = v1Where();
+            o.put("a", from.length() > 0 && had ? from : v1TownFrom(t0, a));
+            o.put("b", to.length() > 0 ? to : prefs.getString("v1_trip_b", "")); if (at != null) { o.put("y", Math.round(at[0] * 1e4) / 1e4); o.put("x", Math.round(at[1] * 1e4) / 1e4); }
             if (rd != null) {
                 // «Desde la salida» sigue contando si se para menos de 2 h: es el mismo viaje, se actualiza en vez de sumarlo otra vez
                 o.put("car", 1).put("end", System.currentTimeMillis());
@@ -8842,6 +8938,7 @@ public class Main extends Activity {
                 }
             }
             a.put(o);
+            if (had) V1Track.end(this, t0, o.optLong("t"));
             org.json.JSONArray b = new org.json.JSONArray();
             for (int i = Math.max(0, a.length() - 100); i < a.length(); i++) b.put(a.get(i));
             prefs.edit().putString("v1_trips", b.toString()).apply();
@@ -8858,7 +8955,7 @@ public class Main extends Activity {
             t.t = System.currentTimeMillis() - min * 60000; t.km = km; t.min = min; t.l100 = l100; t.eur = euros;
             l.add(t);
         }
-        nxTripSheet(l, "Viaje terminado", real ? "Datos del ordenador de a bordo del coche." : "Consumo estimado: el coche no lo ha enviado.", true);
+        nxTripSheet(l, "Viaje terminado", real ? "Datos del ordenador del coche" : "Consumo estimado", true);
     }
 
     /** Precio del gasóleo (€/L) y consumo medio (L/100 km). */
@@ -9159,6 +9256,7 @@ public class Main extends Activity {
         if (a != null && a.type == RoadInfo.CAM && RoadInfo.alertDist <= 1000) warn = "Radar" + (a.sp > 0 ? " " + a.sp : "") + " · " + Nav.fmtStepDist(RoadInfo.alertDist, mph);
         else if (Nav.nearbyCamera != null && Nav.nearbyCameraDistM >= 0 && Nav.nearbyCameraDistM <= 1000) warn = "Radar · " + Nav.fmtStepDist(Nav.nearbyCameraDistM, mph);
         long min = Math.max(1, Math.round(Nav.remDurS / 60.0)); int late = (int) Math.round(Nav.trafficDelayS / 60.0);
+        if (!Az.on) { String[] q = nxNow(); nxGuide.clock(q[0], q[1], q[2]); }
         nxGuide.set(icon, txt, street, dist, (float) Math.max(0, Math.min(1, 1 - Nav.distToStepM / 500)), ni, next, Nav.fmtClockEta(this, Nav.remDurS), (min >= 60 ? min / 60 + " h " + min % 60 + " min" : min + " min") + (late >= 2 ? " (+" + late + ")" : ""), Nav.fmtStepDist(Nav.remDistM, mph), warn, late >= 2);
     }
 
@@ -9181,7 +9279,9 @@ public class Main extends Activity {
                 V1Voz.enough();
                 if (nxSaveAs != null) {
                     String k = nxSaveAs; nxSaveAs = null; boolean c = "nav_home".equals(k); Nav.Place q = new Nav.Place(); q.lat = p.lat; q.lon = p.lon; q.name = c ? "Casa" : "Trabajo"; q.sub = p.name + (p.sub != null && p.sub.length() > 0 ? " · " + p.sub : "");
-                    Nav.setSavedPlace(Main.this, k, q); toast(q.name + " guardada: " + p.name + ". Vuelve a pulsar para ir"); nxClose(); return;
+                    Nav.setSavedPlace(Main.this, k, q); if (Az.on) { toast(q.name + ": guardado. Vuelve a pulsar para ir"); nxClose(); return; }
+                    final String kk = k; V1Casa d = new V1Casa(Main.this, s, LIGHT, !c, V1Casa.DONE, new V1Casa.Act() { public void close() { nxClose(); } public void done() { nxClose(); } public void back() { nxAskPlace(kk); } public void here() { } public void talk() { } public void write() { } public void map() { } public void save() { } });
+                    d.here(q.sub, "", true); nxWhere = null; nxOpen(d); return;
                 }
                 nxClose(); startInternalNav(p);
             }
@@ -9195,7 +9295,43 @@ public class Main extends Activity {
     }
     /** Casa o Trabajo sin guardar: se dice o se escribe una vez y, al tocar el resultado, queda guardado para siempre. */
     private String nxSaveAs;
-    private void nxAskPlace(String key) {
+    private void nxAskPlace(final String key) {
+        if (Az.on || !prefs.getBoolean("map_live", true)) { nxAskWhere(key); return; }
+        Nx.fonts(this); if (nxWhere != null) nxClose(); final boolean work = "nav_work".equals(key); final V1Casa[] me = new V1Casa[1];
+        final Runnable[] tick = new Runnable[1];
+        final V1Casa v = new V1Casa(this, s, LIGHT, work, V1Casa.ASK, new V1Casa.Act() {
+            private void map(double la, double lo) { v1Wake(); liveMap.lookAt(la, lo, 17); me[0].here("", "", false); me[0].step(V1Casa.MAP); tick[0].run(); }
+            public void close() { nxClose(); if (liveMap != null) liveMap.autoZoom(); }
+            public void here() { if (liveMap != null && !Double.isNaN(wLat)) map(wLat, wLon); }
+            public void map() { if (liveMap == null) return; if (Double.isNaN(wLat)) seedLastLocation(); if (Double.isNaN(wLat)) toast("El mapa aún no sabe dónde estás. Dila o escríbela"); else map(wLat, wLon); }
+            public void talk() { nxAskWhere(key); h.postDelayed(new Runnable() { public void run() { if (nxWhere != null) nxTalk(); } }, 500); }
+            public void write() { nxAskWhere(key); h.postDelayed(new Runnable() { public void run() { if (nxWhere != null) nxWrite(); } }, 400); }
+            public void save() { double[] p = liveMap != null ? liveMap.center() : null; if (p != null) nxSavePlace(key, p[0], p[1], me[0]); }
+            public void back() { if (liveMap != null) liveMap.autoZoom(); me[0].step(V1Casa.ASK); tick[0].run(); }
+            public void done() { close(); }
+        });
+        me[0] = v;
+        tick[0] = new Runnable() { double la, lo; String st = ""; public void run() {   // calle y señal, mientras la ventana está abierta
+            h.removeCallbacks(this); if (nxSheet != v || v.step == V1Casa.DONE) return; h.postDelayed(this, 700);
+            boolean m = v.step == V1Casa.MAP; double[] p = m && liveMap != null ? liveMap.center() : new double[]{wLat, wLon}; final double a = p == null ? Double.NaN : p[0], b = p == null ? Double.NaN : p[1];
+            final boolean ok = !m && lastFix > 0 && SystemClock.elapsedRealtime() - lastFix < 8000 && !(nxAcc > 25); final String g = nxAcc > 0 ? "GPS a ±" + Math.max(1, Math.round(nxAcc)) + " m" : "";
+            if (!Double.isNaN(a) && OfflineMap.distM(a, b, la, lo) > 8) { la = a; lo = b; final Runnable me2 = this; new Thread(new Runnable() { public void run() { final String q = nxStreet(a, b); h.post(new Runnable() { public void run() { st = q; if (nxSheet == v && v.step != V1Casa.DONE) v.here(st, g, ok); } }); } }, "v1calle").start(); }
+            v.here(st, g, ok);
+        } };
+        nxOpen(v); tick[0].run();
+    }
+    /** «Carrer Major, l'Alcora»: lo que dice el mapa de ese punto (en segundo plano). */
+    private String nxStreet(double la, double lo) {
+        String r = null; try { OfflineMap m = LiveMapView.fileMap; if (m != null) r = m.roadNameAt(la, lo, Float.NaN); } catch (Throwable ignored) { }
+        String t = V1Town.at(getApplicationContext(), la, lo); return r == null || r.length() == 0 ? t : t.length() > 0 ? r + ", " + t : r;
+    }
+    private void nxSavePlace(final String key, final double la, final double lo, final V1Casa v) {
+        final boolean work = "nav_work".equals(key); Nav.Place q = new Nav.Place(); q.lat = la; q.lon = lo; q.name = work ? "Trabajo" : "Casa"; q.sub = ""; Nav.setSavedPlace(this, key, q); if (liveMap != null) liveMap.autoZoom();
+        v.here("", "", true); v.step(V1Casa.DONE);
+        new Thread(new Runnable() { public void run() { final String st = nxStreet(la, lo); h.post(new Runnable() { public void run() { Nav.Place p = new Nav.Place(); p.lat = la; p.lon = lo; p.name = work ? "Trabajo" : "Casa"; p.sub = st; Nav.setSavedPlace(Main.this, key, p); v.here(st, "", true); } }); } }, "v1calle").start();
+    }
+    private float nxAcc;   // precisión del último GPS, en metros (0 = no la dice)
+    private void nxAskWhere(String key) {
         nxWhereOpen(false); if (nxWhere == null) return;
         nxSaveAs = key; boolean c = "nav_home".equals(key);
         nxWhere.list(new ArrayList<Nav.Place>()); nxWhere.state(Az.Where.IDLE, c ? "¿Dónde está tu casa?" : "¿Dónde trabajas?", "Dila o escríbela y toca el resultado: se guarda para siempre");
@@ -9554,6 +9690,7 @@ public class Main extends Activity {
         int l = limitShown();
         if (crStripV != null) crStripV.setLimit(l, limitOver);
         if (nxDial != null) nxDial.setLimit(l, limitOver);
+        if (nxDash != null) nxDash.limit(l, limitOver);
         if (crBig != null) crBig.setLimit(l, limitOver);
     }
 
@@ -14705,7 +14842,7 @@ public class Main extends Activity {
 
     private void updateClock() {
         updateIdleClock();
-        if (v1IdleBox != null && (v1IdleBox.getVisibility() == View.VISIBLE) != (v1Idle || Nav.active == null)) v1ClockVis();
+        if (v1IdleBox != null && (v1IdleBox.getVisibility() == View.VISIBLE) != (Nav.active == null || v1Idle && nxDash == null)) v1ClockVis();
         else if (v1IdleBox != null && v1IdleBox.getVisibility() == View.VISIBLE) v1RenderIdle();
         if (timeTv == null) return;
         Date now = new Date();
@@ -14746,7 +14883,7 @@ public class Main extends Activity {
         public void onLocationChanged(Location l) {
             if (!validLoc(l)) return;   // 0,0 sin señal (#37): cuenta como «sin GPS»
             lastFix = SystemClock.elapsedRealtime();
-            lastFixAny = lastFix;
+            lastFixAny = lastFix; nxAcc = l.hasAccuracy() ? l.getAccuracy() : 0;
             setGps(true, l.hasSpeed() ? l.getSpeed() * 3.6f : 0);
             feedMap(l);
             sunSpot(l.getLatitude(), l.getLongitude());
@@ -15059,7 +15196,7 @@ public class Main extends Activity {
         }
         if (mgGauge != null) mgGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (crStripV != null) crStripV.setSpeed(kmh < 2 ? 0 : v, ok);
-        nxSpeed = kmh < 2 ? 0 : v; nxSpeedOk = ok; if (nxDial != null && nxDialMode() == Nx.Dial.SPEED) nxDialInfo();
+        nxSpeed = kmh < 2 ? 0 : v; nxSpeedOk = ok; if (nxDash != null) nxDash.speed(ok ? String.valueOf(Math.round(nxSpeed)) : "––", nxSpeed); if (nxDial != null && nxDialMode() == Nx.Dial.SPEED) nxDialInfo();
         if (crBig != null) crBig.setSpeed(kmh < 2 ? 0 : v, ok);
         crLimit();
         if (mgSpeedHead != null) mgSpeedHead.setText(I18n.t("Velocidad") + " · " + (fromObd ? "OBD" : "GPS"));
@@ -19687,6 +19824,7 @@ public class Main extends Activity {
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         public void onReceive(Context c, Intent i) {
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { screenOffAt = SystemClock.elapsedRealtime(); return; }
+            if (screenOffAt > 0 && SystemClock.elapsedRealtime() - screenOffAt > 60000L && nxOn() && !Az.on && resumed && prefs.getBoolean("v1_intro", true)) nxIntro();   // la pantalla dormía con el coche apagado
             if (screenOffAt > 0 && SystemClock.elapsedRealtime() - screenOffAt > 5 * 60000L) winBoot(1500);
             if (screenOffAt > 0 && SystemClock.elapsedRealtime() - screenOffAt > 5 * 60000L && hasWindowFocus()) {
                 if (welcomeOn()) showWelcome(-1);
@@ -19849,16 +19987,30 @@ public class Main extends Activity {
         row(vz, V1Packs.NAME[0], V1Packs.line(this, 0) + (V1Voz.state.length() > 0 ? " · " + V1Voz.state : ""), null, new Runnable() { public void run() { if (V1Voz.has(Main.this)) nxVoicePick(); else nxPacks(); } });
         row(vz, "Voz de la guía", V1Voz.has(this) ? V1Voz.NAMES[V1Voz.voice(this)] + ". Toca para oír las diez y elegir" : "Diez voces, de mujer y de hombre. Primero instala el paquete de arriba", null, new Runnable() { public void run() { nxVoicePick(); } });
         row(vz, V1Packs.NAME[1], V1Packs.line(this, 1), null, new Runnable() { public void run() { nxPacks(); } });
-        v1Toggle(p, "Lo que suena", "Carátula, título, avance y botones de CarPlay (Spotify, Podcasts…). Mira la carátula en internet con el título y el artista", "v1_ahora", true);
+        LinearLayout ar = section(body, "Animación de encendido");
+        v1Toggle(ar, "Ver la animación", "Al encender la pantalla, tu logo se dibuja con luz. Un toque la salta", "v1_intro", true);
+        if (prefs.getBoolean("v1_intro", true)) {
+            int sn = 0; for (int i = 0; i < V1Intro.SND.length; i++) if (V1Intro.SND[i].equals(prefs.getString("v1_intro_son", "original"))) sn = i;
+            row(ar, "Sonido", V1Intro.SND_N[sn] + ". Toca para probar los demás", null, new Runnable() { public void run() { nxIntroPick(); } });
+            if (sn < V1Intro.SND.length - 1) segmented(ar, "Volumen", null, new String[]{"Bajo", "Medio", "Alto"}, prefs.getInt("v1_intro_vol", 1), new IntCb() { public void on(int i) { prefs.edit().putInt("v1_intro_vol", i).apply(); showSettings(settingsCat); } });
+            row(ar, "Verla ahora", "", null, new Runnable() { public void run() { closeSettings(); h.postDelayed(new Runnable() { public void run() { nxIntro(); } }, 500); } });
+        }
+        v1Toggle(p, "Lo que suena", "Carátula, título, avance y botones de CarPlay (Spotify, Podcasts…). Mira la carátula en internet con el título y el artista", "v1_ahora", false);
         v1Toggle(p, "Resumen al aparcar", "Al parar el coche enseña el viaje, antes de que se apague la pantalla", "v1_aparcar", true);
         v1Toggle(p, "Música", "Botón en la barra para la música del USB", "v1_musica", false);
-        v1Toggle(p, "Viaje en el reloj", "Km del viaje y consumo medio, encima de la hora", "v1_show_trip", true);
+        v1Toggle(p, "Viaje en el reloj", "Los km del viaje, junto a la fecha", "v1_show_trip", true);
         v1Toggle(p, "Temperatura en el reloj", "La de fuera, del termómetro del coche", "v1_show_temp", true);
         v1Toggle(p, "Fecha en el reloj", "El día de la semana y el mes", "v1_show_date", true);
         v1Toggle(p, "Brújula", "Arriba a la izquierda", "v1_show_compass", true);
         if (V1Ts.detect(this)) row(p, "Datos del ordenador de a bordo", V1Read.on() ? "Activado: el fin de viaje usa los números del coche" : "Sin activar: toca para usar el consumo y los km del coche", null, new Runnable() { public void run() { nxReadSetup(); } });
         row(p, "Precio y consumo", "El consumo solo se usa si el coche no lo envía", null, new Runnable() { public void run() { v1EditFuel(); } });
         row(p, "Elegir música del USB", "Carpetas y canciones del USB o de la memoria", null, new Runnable() { public void run() { v1MusicBrowser(); } });
+    }
+
+    private void nxIntroPick() {
+        new TB(this, dlg()).setTitle("Sonido al encender").setItems(V1Intro.SND_N, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+            prefs.edit().putString("v1_intro_son", V1Intro.SND[w]).apply(); showSettings(settingsCat); closeSettings(); h.postDelayed(new Runnable() { public void run() { nxIntro(); } }, 500);
+        } }).setNegativeButton("Cancelar", null).show();
     }
 
     private void v1Toggle(LinearLayout sec, String t, String d, final String key, boolean def) {

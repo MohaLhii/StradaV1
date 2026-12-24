@@ -2355,7 +2355,9 @@ public class Nav {
 
     public static String fmtClockEta(Context c, double durSec) {
         long arrivalMs = System.currentTimeMillis() + Math.max(60L, Math.round(durSec)) * 1000L;
-        java.text.DateFormat df = c != null ? DateFormat.getTimeFormat(c) : new SimpleDateFormat("HH:mm", Locale.getDefault());
+        // el formato que se eligió para el reloj de la app (24 h de fábrica), no el de Android
+        String fm = c != null ? c.getSharedPreferences("launcher", 0).getString("clock", "24") : "24";
+        java.text.DateFormat df = new SimpleDateFormat("12".equals(fm) || "auto".equals(fm) && c != null && !DateFormat.is24HourFormat(c) ? "h:mm" : "HH:mm", Locale.getDefault());
         return df.format(new Date(arrivalMs));
     }
 

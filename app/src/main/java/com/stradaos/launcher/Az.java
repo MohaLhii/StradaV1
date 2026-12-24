@@ -591,9 +591,19 @@ final class Az {
             if (!nk.equals(key)) { if (key.length() > 0) { wasIcon = this.icon; wasExit = this.exit; flip = 0; } key = nk; }
             this.icon = icon; exit = ex; verb = v; this.street = st; ref = r; this.dist = dist; this.near = near; this.nIcon = nIcon; this.next = next; this.clock = clock; this.left = left; this.km = km; this.warn = warn; this.delay = delay; invalidate();
         }
+        private static final float CW = 212; private String hour = "", wasH = "", date = "", temp = ""; private long flipH;
+        /** El reloj, dentro del cartel, a la derecha («» = sin reloj). */
+        void clock(String t, String d, String q) { if (!t.equals(hour)) { wasH = hour; hour = t; flipH = SystemClock.uptimeMillis(); } else if (d.equals(date) && q.equals(temp)) return; date = d; temp = q; invalidate(); }
         @Override void paint(Canvas c, float w, float h) {
-            float dt = dt(); boolean busy = flip < 1; flip = Math.min(1, flip + dt / 0.5f); bar = to(bar, near, dt, 0.3f); if (bar != near) busy = true;
-            pad(c, 6, 6, w - 12, GH - 14, light);
+            boolean tick = false;
+            if (hour.length() > 0) {
+                pad(c, 6, 6, w - 12, GH - 14, light); float x = w - CW, cx = x + (CW - 8) / 2; slab(c, x, 8, CW - 8, GH - 18, 1, light); float z = 80; while (z > 50 && Nx.width(hour, z, Nx.bold()) > CW - 24) z -= 2;
+                tick = Nx.Clock.digits(c, hour, wasH, flipH, cx, date.length() + temp.length() > 0 ? 82 : 98, z, Nx.ink(light));
+                float a = Nx.width(date, 19, Nx.semi()), b = Nx.width(temp, 19, Nx.bold()), g = a > 0 && b > 0 ? 14 : 0, sx = cx - (a + g + b) / 2; t(c, date, sx, 116, 19, Nx.ink(light), Nx.semi(), Paint.Align.LEFT); t(c, temp, sx + a + g, 116, 19, Nx.Clock.warm(temp, light), Nx.bold(), Paint.Align.LEFT);
+                w -= CW - 6; if (tick) again();
+            }
+            float dt = dt(); boolean busy = flip < 1 || tick; flip = Math.min(1, flip + dt / 0.5f); bar = to(bar, near, dt, 0.3f); if (bar != near) busy = true;
+            if (hour.length() == 0) pad(c, 6, 6, w - 12, GH - 14, light);
             // flecha
             float ax = 8, ay = 8, az = GH - 18, cx = ax + az / 2, cy = ay + az / 2, s = (float) Math.abs(Math.cos(flip * Math.PI)); boolean old = flip < 0.5f;
             slab(c, ax, ay, az, az, 0, light); c.save(); c.translate(cx, cy); c.scale(Math.max(0.03f, s), 1); c.translate(-cx, -cy); hotSlab(c, ax, ay, az, az); turn(c, old ? wasIcon : icon, old ? wasExit : exit, cx, cy - 2, az * 0.80f, hotInk(), hot()); c.restore();
@@ -615,7 +625,7 @@ final class Az {
             slab(c, w - 8 - cw, by, cw, bh, 1, light); if (down == 1) press(c, w - 8 - cw, by, cw, bh, 1); Nx.icon(c, "close", w - 8 - cw / 2, by + bh / 2, 24, Nx.ink(light), hot());
             if (busy) again(); else rest();
         }
-        @Override int hit(float x, float y) { float w = getWidth() / k; if (y > GH) return -1; return x > w - 74 && y > 84 ? 1 : 0; }
+        @Override int hit(float x, float y) { float w = getWidth() / k; if (y > GH) return -1; if (hour.length() > 0) { w -= CW - 6; if (x > w) return -2; } return x > w - 74 && y > 84 ? 1 : 0; }
         @Override void onTap(int z) { if (z == 1) stop.run(); else menu.run(); }
     }
 

@@ -1,2 +1,9 @@
-- Consumo por defecto: 5,5 L/100
-- Precio del gasoil por defecto: 1,60 €/L
+- Animación de encendido: tu logo se dibuja con luz (sonido y volumen en Ajustes)
+- Velocímetro nuevo de aguja, reloj más grande y brújula en su pestaña
+- CarPlay, el primero y destacado; botón «Mis viajes»
+- El reloj ya no se tapa al navegar: va dentro del cartel
+- Salvapantallas con límite, velocímetro y brújula
+- Mapa de noche casi negro y temperatura en azul por debajo de 10°
+- Resumen del viaje con el dibujo del recorrido y lista «Mis viajes»
+- Casa: guarda donde estás con un toque; mantén pulsado el botón para cambiarla
+- Arreglado: hora de llegada en 24 h y viajes sin nombre al salir del garaje

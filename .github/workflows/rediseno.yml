@@ -46,7 +46,7 @@ jobs:
         with: { name: apk-simulador, path: LHs-Track-simulador.apk, retention-days: 5 }
       - uses: actions/upload-artifact@v4
         with: { name: apk-rediseno, path: LHs-Track-nuevo.apk }
-      - if: env.FIRMADA == 'si'
+      - if: env.FIRMADA == 'si' && !contains(github.event.head_commit.message, '[prueba]')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
